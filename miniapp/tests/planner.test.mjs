@@ -180,3 +180,11 @@ test('no dish twice a day and at most three times a week, even with narrow setti
   for(const s of plan)if(s.meal!=='breakfast')assert(!recipeById[s.recipe].side||s.meal.startsWith('snack'),s.recipe);
  }
 });
+test('product shelf: cheap costs least, better most, auto falls back to cheap when short of money',()=>{
+ const offers=['cheap','mid1','mid2','mid3','dear'].flatMap((n,i)=>Object.keys(ingredients).map(k=>({id:n+k,ingredient:k,amount:1000,source:'lidl',format:'Lidl',regular:1000*(i+1),date:today,name:n})));
+ const p={...defaults,stores:['lidl']},plan=generatePlan({...p,quality:'cheap'},{offers},0,today);
+ const total=quality=>pricePlan(plan,{...p,quality},{offers},today).total;
+ assert(total('cheap')<total('middle'));assert(total('middle')<total('better'));
+ assert.equal(pricePlan(plan,{...p,quality:'auto',budget:100000},{offers},today).tier,'middle');
+ assert.equal(pricePlan(plan,{...p,quality:'auto',budget:500},{offers},today).tier,'cheap');
+});

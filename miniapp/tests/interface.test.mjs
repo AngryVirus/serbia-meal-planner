@@ -65,8 +65,8 @@ click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getIt
  click('[data-action="generate"]');await new Promise(r=>setTimeout(r,2500));
  assert.equal(w.document.querySelector('#main').hasAttribute('aria-busy'),false);
  assert.equal(w.location.hash,'#ready');click('[data-route="plan"]');await settle();assert.equal(w.document.querySelectorAll('.meal-card').length,3);
- const first=w.document.querySelector('[data-recipe]').dataset.recipe;
- click('[data-replace="0"]');assert.equal(w.document.querySelector('dialog').open,true);assert(w.document.querySelectorAll('[data-pick]').length>0);click('[data-pick]');assert.notEqual(w.document.querySelector('[data-recipe]').dataset.recipe,first);
+ const first=w.document.querySelector('.meal-actions [data-recipe]').dataset.recipe;
+ click('[data-replace="0"]');assert.equal(w.document.querySelector('dialog').open,true);assert(w.document.querySelectorAll('[data-pick]').length>0);click('[data-pick]');assert.notEqual(w.document.querySelector('.meal-actions [data-recipe]').dataset.recipe,first);
  click('[data-recipe]');assert.equal(w.document.querySelector('dialog').open,true);assert(w.document.querySelectorAll('.ingredient-row').length>0);
  click('[data-favorite]');click('.close-dialog');
  click('[data-route="recipes"]');await settle();click('[data-recipe-filter="favorites"]');assert.equal(w.document.querySelectorAll('.library-card').length,1);

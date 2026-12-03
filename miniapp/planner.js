@@ -20,6 +20,7 @@ export function normalizeProfile(input={}){
  p.meals=Array.isArray(p.meals)?mealOrder.filter(x=>p.meals.includes(x)):defaults.meals;
  p.methods=Array.isArray(p.methods)?Object.keys(cookingMethods).filter(k=>p.methods.includes(k)):Object.keys(cookingMethods);
  p.shopping=p.shopping==='single'?'single':'multiple';
+ p.quality=['cheap','middle','better'].includes(p.quality)?p.quality:'auto';
  const ids=v=>Array.isArray(v)?[...new Set(v.filter(id=>recipeById[id]))]:[];
  p.likes=ids(p.likes);p.dislikes=ids(p.dislikes).filter(id=>!p.likes.includes(id));
  p.pantry=Object.fromEntries(Object.entries(p.pantry||{}).filter(([k,v])=>ingredients[k]&&Number.isFinite(+v)&&+v>0).map(([k,v])=>[k,Math.min(100000,+v)]));
@@ -52,16 +53,26 @@ export function createPricer(catalog,p,today=day()){
  }
  const stores=[...new Set(Object.values(byIngredient).flat().map(o=>o.storeKey))];
  const cache=new Map();
+ // Which shelf to buy from. "cheap": the cheapest that fits. "middle": skips the
+ // cheapest ~30 % and the dearest ~20 % of offers by price per kg (or piece).
+ // "better": the upper half without the very dearest. With "auto" the middle
+ // shelf is used, and the cheap one when the money is short (see tierFor).
+ const tier=p.tier||(p.quality==='auto'?'middle':p.quality),bands={cheap:[0,1],middle:[0.3,0.8],better:[0.5,0.9]}[tier];
+ function inTier(key,store){
+  const all=(byIngredient[key]||[]).filter(o=>!store||o.storeKey===store);if(all.length<3||tier==='cheap')return all;
+  const unit=o=>o.price/o.amount,sorted=all.map(unit).sort((a,b)=>a-b),at=q=>sorted[Math.min(sorted.length-1,Math.floor(q*(sorted.length-1)))];
+  const lo=at(bands[0]),hi=at(bands[1]),picked=all.filter(o=>unit(o)>=lo&&unit(o)<=hi);return picked.length?picked:all;
+ }
  function line(key,required,store=null){
   const have=(p.pantry[key]||0)>0,need=have?0:required;
   if(!need)return {key,required,need:0,cost:0,pantry:required,leftover:0,offer:null};
-  const ck=[key,need,store].join('|');let picked=cache.get(ck);
+  const ck=[key,need,store,tier].join('|');let picked=cache.get(ck);
   if(picked===undefined){
    picked=null;
    // Fresh food left over goes off, so a pack that leaves a lot behind counts as
    // dearer than it is: 30 eggs for a recipe that needs 12 lose to two tens.
-   const waste=perishable.has(key)?0.8:0.15;
-   for(const o of byIngredient[key]||[]){if(store&&o.storeKey!==store)continue;const packs=o.loose?need/o.amount:Math.ceil(need/o.amount),cost=o.loose?Math.ceil(need*o.price/o.amount):packs*o.price,leftover=o.loose?0:packs*o.amount-need,rank=cost+waste*leftover*o.price/o.amount;
+   const waste=perishable.has(key)?0.8:0.15,offers=inTier(key,store);
+   for(const o of offers){const packs=o.loose?need/o.amount:Math.ceil(need/o.amount),cost=o.loose?Math.ceil(need*o.price/o.amount):packs*o.price,leftover=o.loose?0:packs*o.amount-need,rank=cost+waste*leftover*o.price/o.amount;
     if(!picked||rank<picked.rank||(rank===picked.rank&&packs*o.amount<picked.packs*picked.offer.amount))picked={offer:o,packs,cost,leftover,rank};
    }cache.set(ck,picked);
   }
@@ -74,9 +85,16 @@ export function createPricer(catalog,p,today=day()){
   return choices[0]||basket(totals);
  };
 }
+// With "auto" the middle shelf is used while the week fits the budget; when it
+// does not, the cheapest products are taken so the menu itself need not shrink.
+export function tierFor(plan,profile,catalog,today=day()){
+ const p=normalizeProfile(profile);if(p.quality!=='auto')return p.quality;
+ const mid=createPricer(catalog,{...p,tier:'middle'},today)(demands(plan,p));
+ return mid.missing===0&&mid.total<=p.budget*100?'middle':'cheap';
+}
 export function pricePlan(plan,profile,catalog,today=day()){
- const p=normalizeProfile(profile),basket=createPricer(catalog,p,today)(demands(plan,p));
- return {...basket,complete:basket.missing===0,withinBudget:basket.missing===0&&basket.total<=p.budget*100};
+ const p=normalizeProfile(profile),tier=tierFor(plan,p,catalog,today),basket=createPricer(catalog,{...p,tier},today)(demands(plan,p));
+ return {...basket,tier,complete:basket.missing===0,withinBudget:basket.missing===0&&basket.total<=p.budget*100};
 }
 export function mealAvailability(profile){
  const p=normalizeProfile(profile),pool=recipes.filter(r=>allowed(r,p));
@@ -85,6 +103,12 @@ export function mealAvailability(profile){
 }
 export function generatePlan(profile,catalog,seed=0,today=day()){
  const p=normalizeProfile(profile);
+ // "auto": build the week on middle-shelf prices; if that does not fit the
+ // budget, build it again on the cheapest ones rather than cut the menu.
+ if(p.quality==='auto'&&!p.tier&&p.stores.length&&p.methods.length&&p.meals.length){
+  const mid=generatePlan({...p,tier:'middle'},catalog,seed,today);
+  return tierFor(mid,p,catalog,today)==='middle'?mid:generatePlan({...p,tier:'cheap'},catalog,seed,today);
+ }
  if(!p.stores.length)throw Error('Выберите хотя бы один магазин.');
  if(!p.methods.length)throw Error('Выберите хотя бы один способ приготовления.');
  if(!p.meals.length)throw Error('Выберите хотя бы один приём пищи.');
@@ -234,7 +258,7 @@ export function portionCost(r,units){let s=0;for(const [k,n] of Object.entries(r
 // Every possible swap for one slot with its effect on the shopping bill.
 export function replacementOptions(plan,index,profile,catalog,today=day()){
  const p=normalizeProfile(profile),slot=plan[index];if(!slot)return [];
- const pricer=createPricer(catalog,p,today),base=pricer(demands(plan,p));
+ const pricer=createPricer(catalog,{...p,tier:tierFor(plan,p,catalog,today)},today),base=pricer(demands(plan,p));
  // A side dish (a salad, a sandwich) is not a meal of its own.
  return recipes.filter(r=>r.id!==slot.recipe&&r.meal===mealType(slot.meal)&&!r.side&&allowed(r,p)).map(r=>{
   const q=pricer(demands(plan.map((s,i)=>i===index?{...s,recipe:r.id}:s),p));
