@@ -133,3 +133,4 @@ body[data-route=setup] #main{padding-bottom:var(--quiz-bottom)}body[data-route=r
 .taste-actions{position:relative;z-index:3;margin-top:-44px;margin-bottom:calc(var(--quiz-bottom) - 30px)}
 .taste-photo{height:min(23vh,230px)}
 .taste-actions{margin-top:-40px}
+.share-toolbar{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:12px}.share-toolbar button{min-height:48px;font-size:.875rem;border-radius:16px}

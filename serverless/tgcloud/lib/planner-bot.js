@@ -1,6 +1,7 @@
 // Meal planner bot: every private message gets the button that opens the
 // mini app. The owner can also wipe stored user data with an explicit command.
 import { wipeUserData } from './wipe-user-data.js';
+import { decodeShopList } from './shop-code.js';
 
 export const MEAL_PLANNER_URL = 'https://angryvirus.github.io/serbia-meal-planner/';
 export const OWNER_ID = 340780041;
@@ -12,6 +13,38 @@ export function plannerKeyboard() {
   return { inline_keyboard: [[{ text: '🍽 План питания на неделю', web_app: { url: MEAL_PLANNER_URL } }]] };
 }
 
+const UNCHECKED = '☐ ', CHECKED = '✅ ';
+
+// Text above the list. Kept free of user input: names and amounts come from SHOP_ITEMS.
+function listText(done, total) {
+  return `🛒 <b>Список покупок</b>\nНажимайте на продукт, когда положили его в корзину.\n\nКуплено: ${done} из ${total}${done === total ? ' — всё куплено! 🎉' : ''}`;
+}
+
+export function shoppingListMessage(items) {
+  const buttons = items.map((item, i) => ({ text: `${UNCHECKED}${item.name} ${item.amount}`, callback_data: `t${i}` }));
+  const rows = [];
+  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+  rows.push([{ text: '🍽 Открыть меню', web_app: { url: MEAL_PLANNER_URL } }]);
+  return { text: listText(0, items.length), parse_mode: 'HTML', reply_markup: { inline_keyboard: rows } };
+}
+
+// Toggle one product using only the keyboard already in the message: no stored state.
+export function toggleListItem(markup, data) {
+  if (!/^t\d{1,2}$/.test(data) || !Array.isArray(markup?.inline_keyboard)) return null;
+  let found = false, done = 0, total = 0;
+  const rows = markup.inline_keyboard.map(row => row.map(button => {
+    if (typeof button.callback_data !== 'string' || !/^t\d{1,2}$/.test(button.callback_data)) return button;
+    let text = String(button.text);
+    if (button.callback_data === data) {
+      found = true;
+      text = text.startsWith(CHECKED) ? UNCHECKED + text.slice(CHECKED.length) : text.startsWith(UNCHECKED) ? CHECKED + text.slice(UNCHECKED.length) : text;
+    }
+    total++; if (text.startsWith(CHECKED)) done++;
+    return { text, callback_data: button.callback_data };
+  }));
+  return found ? { text: listText(done, total), parse_mode: 'HTML', reply_markup: { inline_keyboard: rows } } : null;
+}
+
 export async function handlePlannerUpdate(update, { db, api }) {
   const cb = update.callback_query;
   const msg = cb?.message || update.message;
@@ -19,8 +52,22 @@ export async function handlePlannerUpdate(update, { db, api }) {
   const uid = from?.id;
   if (!Number.isSafeInteger(uid) || uid <= 0 || from.is_bot) return;
   if (msg?.chat?.type !== 'private' || msg.chat.id !== uid) return;
+  if (cb && /^t\d{1,2}$/.test(cb.data || '')) {
+    const next = toggleListItem(cb.message?.reply_markup, cb.data);
+    try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
+    if (next) await api.editMessageText({ chat_id: uid, message_id: cb.message.message_id, ...next });
+    return;
+  }
   if (cb) {
     try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
+  }
+  const start = !cb && typeof msg.text === 'string' ? msg.text.match(/^\/start (L[A-Za-z0-9_-]+)$/) : null;
+  if (start) {
+    const items = decodeShopList(start[1]);
+    if (items?.length) {
+      await api.sendMessage({ chat_id: uid, ...shoppingListMessage(items), link_preview_options: { is_disabled: true } });
+      return;
+    }
   }
   if (!cb && msg.text === WIPE_COMMAND) {
     if (uid !== OWNER_ID) return;

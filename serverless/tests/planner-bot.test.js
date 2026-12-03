@@ -74,3 +74,42 @@ function connectionInsert(db) {
   db.connection.prepare('CREATE TABLE IF NOT EXISTS sd_offers(x INTEGER)').run();
   db.connection.prepare('INSERT INTO sd_offers VALUES (1)').run();
 }
+
+import { encodeShopList, decodeShopList, SHOP_ITEMS } from '../tgcloud/lib/shop-code.js';
+import { readFileSync } from 'node:fs';
+
+test('shopping list code round-trips and fits a /start parameter', () => {
+  const code = encodeShopList([{ key: 'potato', need: 800 }, { key: 'egg', need: 10 }, { key: 'milk', need: 1500 }, { key: 'salt', need: 16 }]);
+  assert.match(code, /^L[A-Za-z0-9_-]+$/);
+  assert.deepEqual(decodeShopList(code).map(i => `${i.name} ${i.amount}`), ['Картофель 800 г', 'Яйца 10 шт.', 'Молоко 1,5 л', 'Соль немного']);
+  const all = encodeShopList(SHOP_ITEMS.map(([key]) => ({ key, need: 99999 })));
+  assert(all.length <= 64);
+  assert.equal(decodeShopList('L!!'), null);
+  assert.equal(decodeShopList('L' + 'A'.repeat(70)), null);
+});
+
+test('the bot and the mini app share the same list code', () => {
+  const bot = readFileSync(new URL('../tgcloud/lib/shop-code.js', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../../miniapp/shop-code.js', import.meta.url), 'utf8');
+  const strip = t => t.replace(/Identical copy: \S+/, '');
+  assert.equal(strip(bot), strip(app));
+});
+
+test('/start with a list sends tick buttons, and a tap toggles one product', async () => {
+  const api = fakeApi();
+  api.editMessageText = async p => { api.calls.push(['editMessageText', p]); return true; };
+  const code = encodeShopList([{ key: 'potato', need: 800 }, { key: 'onion', need: 400 }, { key: 'egg', need: 10 }]);
+  await handlePlannerUpdate(privateMessage(5, '/start ' + code), { db: fakeDb(), api });
+  const sent = api.calls[0][1];
+  assert.match(sent.text, /Куплено: 0 из 3/);
+  assert.equal(sent.reply_markup.inline_keyboard[0][0].text, '☐ Картофель 800 г');
+  const tap = { callback_query: { id: 'c', from: { id: 5 }, data: 't1', message: { message_id: 20, chat: { id: 5, type: 'private' }, reply_markup: sent.reply_markup } } };
+  await handlePlannerUpdate(tap, { db: fakeDb(), api });
+  const edit = api.calls.find(c => c[0] === 'editMessageText')[1];
+  assert.equal(edit.message_id, 20);
+  assert.equal(edit.reply_markup.inline_keyboard[0][1].text, '✅ Лук 400 г');
+  assert.match(edit.text, /Куплено: 1 из 3/);
+  assert.equal(edit.reply_markup.inline_keyboard.at(-1)[0].web_app.url, MEAL_PLANNER_URL);
+  await handlePlannerUpdate(privateMessage(5, '/start L_'), { db: fakeDb(), api });
+  assert.match(api.calls.at(-1)[1].text, /План питания/);
+});
