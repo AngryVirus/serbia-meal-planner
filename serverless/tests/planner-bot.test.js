@@ -184,11 +184,17 @@ test('owner sees usage stats; others get the normal answer', async () => {
 test('owner can set the bot description; others cannot', async () => {
   const db = fakeDb(), api = fakeApi(), set = [];
   api.setMyDescription = async p => { set.push(p); return true; };
+  const commands = [];
+  api.deleteMyCommands = async p => { commands.push(['delete', p]); return true; };
+  api.setMyCommands = async p => { commands.push(['set', p]); return true; };
   api.setMyShortDescription = async p => { set.push(p); assert(p.short_description.length <= 120); return true; };
   await handlePlannerUpdate(privateMessage(5, PROFILE_COMMAND), { db, api });
   assert.equal(set.length, 0);
   await handlePlannerUpdate(privateMessage(OWNER_ID, PROFILE_COMMAND), { db, api });
   assert.equal(set.length, 2);
   assert(set[1].description.length <= 512);
+  assert(commands.some(([k, p]) => k === 'delete' && p.scope.type === 'default' && !p.language_code));
+  assert(commands.some(([k, p]) => k === 'delete' && p.language_code === 'ru'));
+  assert.deepEqual(commands.at(-1), ['set', { commands: [{ command: 'start', description: 'Собрать меню на неделю' }], scope: { type: 'default' } }]);
   assert.match(api.calls.at(-1)[1].text, /обновлено/);
 });

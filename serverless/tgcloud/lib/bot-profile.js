@@ -10,7 +10,21 @@ export const DESCRIPTION = [
   'Цены обновляются каждый день. Бесплатно.',
 ].join('\n');
 
-export async function applyBotProfile(api) {
+// The command menu (the "/" button). The old deals bot left /menu and /help
+// there; both scopes and languages it may have used are cleared first.
+export const COMMANDS = [{ command: 'start', description: 'Собрать меню на неделю' }];
+
+export async function applyCommands(api, ownerId) {
+  const scopes = [{ type: 'default' }, { type: 'all_private_chats' }, { type: 'all_group_chats' }, { type: 'all_chat_administrators' }];
+  if (ownerId) scopes.push({ type: 'chat', chat_id: ownerId });
+  for (const scope of scopes) for (const language_code of [undefined, 'ru', 'en', 'sr']) {
+    try { await api.deleteMyCommands(language_code ? { scope, language_code } : { scope }); } catch {}
+  }
+  await api.setMyCommands({ commands: COMMANDS, scope: { type: 'default' } });
+}
+
+export async function applyBotProfile(api, ownerId) {
+  await applyCommands(api, ownerId);
   await api.setMyShortDescription({ short_description: SHORT_DESCRIPTION });
   await api.setMyDescription({ description: DESCRIPTION });
 }

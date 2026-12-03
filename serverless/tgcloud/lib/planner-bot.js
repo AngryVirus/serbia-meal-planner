@@ -96,8 +96,8 @@ export async function handlePlannerUpdate(update, { db, api }) {
   }
   if (!cb && uid === OWNER_ID && msg.text === PROFILE_COMMAND) {
     let ok = true;
-    try { await applyBotProfile(api); } catch { ok = false; }
-    await api.sendMessage({ chat_id: uid, text: ok ? 'Описание бота обновлено. Его видно, когда открываешь бота впервые (до кнопки «Старт»).' : 'Не получилось обновить описание бота. Попробуй ещё раз позже.' });
+    try { await applyBotProfile(api, OWNER_ID); } catch { ok = false; }
+    await api.sendMessage({ chat_id: uid, text: ok ? 'Готово: описание бота обновлено, в меню команд оставлена только /start. Чтобы увидеть изменения, закрой и снова открой чат с ботом.' : 'Не получилось обновить описание бота. Попробуй ещё раз позже.' });
     return;
   }
   if (!cb && msg.text === WIPE_COMMAND) {
