@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "routing = read-only status; deploy = upload the bot code (does not switch users over)"
+        description: "revision = read-only: shows the code version now on Telegram; routing = read-only status; deploy = upload the bot code"
         type: choice
-        options: [routing, deploy]
-        default: routing
+        options: [revision, routing, deploy]
+        default: revision
       expected_revision:
         description: "Only for deploy when Telegram already holds code: the revision you reviewed"
         required: false

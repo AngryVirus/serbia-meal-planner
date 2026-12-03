@@ -199,7 +199,8 @@ export default async function(input,ctx){
   const installed=await client.getFiles(token),comparison=compareModuleSources(sources,installed.canonical_modules);
   if(installed.revision!==deployed.revision||!comparison.matches_local)throw Error('Installed module verification failed');
   result={revision:installed.revision,modules:Object.keys(sources).length,verified:true};
- }else if(input.command==='routing')result=await client.getWebhook(token);
+ }else if(input.command==='revision'){const remote=await client.getFiles(token);result={revision:remote.revision,modules:Object.keys(remote.canonical_modules||{})};}
+ else if(input.command==='routing')result=await client.getWebhook(token);
  else if(input.command==='sync')result=await client.syncWebhook(token);
  else throw Error('Unsupported command');
  process.stdout.write(JSON.stringify({ok:true,result}));
