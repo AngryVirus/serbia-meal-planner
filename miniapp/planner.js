@@ -32,11 +32,19 @@ export function allowed(r,p){
  });
 }
 export const portions=p=>p.adults+p.children*0.65;
+// The same demand counted only for days from..to (0-based, inclusive).
+export function demandsFor(plan,p,from,to){return demands(plan.filter(s=>s.day>=from&&s.day<=to),p);}
 export function demands(plan,p){
  const totals={};
  for(const slot of plan)for(const id of [slot.recipe,slot.side]){const r=recipeById[id];if(!r)continue;for(const [k,v] of Object.entries(r.items))totals[k]=(totals[k]||0)+Math.ceil(v*portions(p));}
  return Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,Math.ceil(v)]));
 }
+// Food that keeps only a few days in the fridge.
+export const perishable=new Set(['chicken','beef','pork','mince','fish','cevapi','pljeskavica','grillSausage','milk','yogurt','sourCream','egg','spinach','mushroom','tomato','cucumber','zucchini','banana']);
+// Meat, fish and fresh dairy for the second half of the week are best bought mid-week.
+export const buyTwice=new Set(['chicken','beef','pork','mince','fish','cevapi','pljeskavica','grillSausage','milk','yogurt','sourCream','spinach','mushroom']);
+// What one person sensibly eats of a product in a week; more makes the menu revolve around it.
+const weeklyLimit={egg:9,cucumber:1200,tomato:1500,cheese:700};
 export function createPricer(catalog,p,today=day()){
  const byIngredient={};
  for(const o of catalog.offers||[]){const price=currentPrice(o,today);if(!p.stores.includes(o.source)||price===null||!ingredients[o.ingredient]||!Number.isFinite(o.amount)||o.amount<=0)continue;
@@ -50,8 +58,11 @@ export function createPricer(catalog,p,today=day()){
   const ck=[key,need,store].join('|');let picked=cache.get(ck);
   if(picked===undefined){
    picked=null;
-   for(const o of byIngredient[key]||[]){if(store&&o.storeKey!==store)continue;const packs=o.loose?need/o.amount:Math.ceil(need/o.amount),cost=o.loose?Math.ceil(need*o.price/o.amount):packs*o.price;
-    if(!picked||cost<picked.cost||(cost===picked.cost&&packs*o.amount<picked.packs*picked.offer.amount))picked={offer:o,packs,cost,leftover:packs*o.amount-need};
+   // Fresh food left over goes off, so a pack that leaves a lot behind counts as
+   // dearer than it is: 30 eggs for a recipe that needs 12 lose to two tens.
+   const waste=perishable.has(key)?0.8:0.15;
+   for(const o of byIngredient[key]||[]){if(store&&o.storeKey!==store)continue;const packs=o.loose?need/o.amount:Math.ceil(need/o.amount),cost=o.loose?Math.ceil(need*o.price/o.amount):packs*o.price,leftover=o.loose?0:packs*o.amount-need,rank=cost+waste*leftover*o.price/o.amount;
+    if(!picked||rank<picked.rank||(rank===picked.rank&&packs*o.amount<picked.packs*picked.offer.amount))picked={offer:o,packs,cost,leftover,rank};
    }cache.set(ck,picked);
   }
   return {key,required,need,pantry:have?required:0,...(picked||{cost:null,offer:null,packs:null,leftover:0})};
@@ -143,7 +154,8 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
     const repeat=(uses[r.id]||0)*(attempt<3?25000:9000);
     const sameDay=plan.some(s=>s.day===d&&s.recipe===r.id)?80000:0;
     const qual=quality(r,meal,plan,d);
-    const score=quote.missing*1e8+Math.max(0,quote.total-pace)*3+quote.total*0.15+repeat+sameDay+taste(r)+qual+(hash%13000);
+    const over=Object.entries(weeklyLimit).reduce((n,[k,lim])=>r.items[k]&&next[k]>lim*portions(p)*p.days/7?n+1:n,0)*90000;
+    const score=over+quote.missing*1e8+Math.max(0,quote.total-pace)*3+quote.total*0.15+repeat+sameDay+taste(r)+qual+(hash%13000);
     if(!choice||score<choice.score)choice={r,next,score,qual,missing:quote.missing,total:quote.total};
    }
    // A snack is the first thing to go when the money runs short.
