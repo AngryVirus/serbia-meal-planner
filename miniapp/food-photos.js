@@ -1,5 +1,15 @@
 // AI-generated serving illustrations. Each recipe has a distinct image cell.
 export const foodPhotos={
+  "bake-potato-beans": {"file": "bake-potato-beans"},
+  "soup-cabbage-potato": {"file": "soup-cabbage-potato"},
+  "snack-apple": {"file": "snack-apple"},
+  "tuna-pasta": {"file": "tuna-pasta"},
+  "tuna-potatoes": {"file": "tuna-potatoes"},
+  "snack-yogurt": {"file": "snack-yogurt"},
+  "b6-egg-noodle-soup": {"file": "b6-egg-noodle-soup"},
+  "snack-banana": {"file": "snack-banana"},
+  "b6-carrot-cream-soup": {"file": "b6-carrot-cream-soup"},
+  "snack-apple-banana": {"file": "snack-apple-banana"},
   "pasta-cheese-yogurt": {"file": "pasta-cheese-yogurt"},
   "oats-apple": {
     "sheet": 0,
