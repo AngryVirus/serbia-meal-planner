@@ -15,4 +15,10 @@ for(const file of await fs.readdir(out)){
  const p=path.join(out,file),text=await fs.readFile(p,'utf8');
  await fs.writeFile(p,text.replace(/((?:from|import)\s*\(?\s*['"]|(?:src|href)=")(\.\/[\w.-]+\.(?:js|css))(['"])/g,`$1$2?v=${version}$3`));
 }
+// Telegram's in-app browser can keep an old index.html for a long time. The page
+// asks for the current build number (never cached) and reloads itself once
+// under a new address when a newer build is out.
+await fs.writeFile(path.join(out,'version.json'),JSON.stringify({v:version}));
+const check=`<script>(function(){var v='${version}';fetch('./version.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(!d||!d.v||d.v===v)return;var u=new URL(location.href);if(u.searchParams.get('v')===d.v)return;u.searchParams.set('v',d.v);location.replace(u.toString())}).catch(function(){})})()</script>`;
+for(const file of ['index.html']){const p=path.join(out,file),text=await fs.readFile(p,'utf8');const head=text.match(/<head[^>]*>/);if(!head)throw Error('No <head> in '+file);await fs.writeFile(p,text.replace(head[0],head[0]+check));}
 console.log('Static Mini App built in '+out);
