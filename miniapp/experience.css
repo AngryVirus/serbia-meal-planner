@@ -149,3 +149,5 @@ body[data-route=setup] #main{padding-bottom:var(--quiz-bottom)}body[data-route=r
 .share-bot strong{display:block}
 .share-bot small{display:block;color:var(--muted);line-height:1.4;margin-top:2px}
 .share-bot .secondary{flex:none;width:auto;padding-inline:16px}
+/* Keep the sticky start button above the bottom navigation when it is shown. */
+body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px)}
