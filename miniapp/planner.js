@@ -115,7 +115,7 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   const have=filling[type].filter(r=>pricer(Object.fromEntries(Object.entries(r.items).map(([k,v])=>[k,Math.ceil(v*portions(p))]))).missing===0).length;
   if(have<Math.ceil(slotsOfType/2))caps[type]=3;
   const need=Math.ceil(slotsOfType/3);
-  if(have<need){const error=Error(`С такими настройками подходит слишком мало блюд: для разнообразного меню нужно хотя бы ${need} разных ${type==='main'?'обедов и ужинов':'завтраков'}, а в выбранных магазинах есть продукты только для ${have}. Разрешите больше времени на готовку, другие способы приготовления или добавьте магазины.`);error.code='recipe_coverage';throw error;}
+  if(have<need){const error=Error(`С такими настройками подходит слишком мало блюд: для разнообразного меню нужно хотя бы ${need} разных ${type==='main'?'обедов и ужинов':'завтраков'}, а с этими ограничениями подходит только ${have}: для остальных блюд в прайсах выбранных магазинов нет нужных продуктов или они не проходят по времени и способу готовки. Разрешите больше времени на готовку, другие способы приготовления или добавьте магазины. Продукты, которые есть дома, тут ни при чём: они просто не попадают в список покупок.`);error.code='recipe_coverage';throw error;}
  }
  const sides={breakfast:pool.filter(r=>r.meal==='breakfast'&&r.side),main:pool.filter(r=>r.meal==='main'&&r.side)};
  let best=null;
