@@ -34,5 +34,5 @@ jobs:
           ACTION: ${{ inputs.action }}
           EXPECTED: ${{ inputs.expected_revision }}
         run: |
-          node -e 'const e=process.env;console.log(JSON.stringify({command:e.ACTION,expected_revision:e.EXPECTED||undefined}))' \
+          node -e 'const e=process.env,r=e.EXPECTED;console.log(JSON.stringify({command:e.ACTION,expected_revision:r?(/^\d+$/.test(r)?Number(r):r):undefined}))' \
             | node serverless/bridge.mjs
