@@ -13,6 +13,22 @@ export const WIPE_COMMAND = '/wipe_user_data CONFIRM';
 export const STATS_COMMAND = '/stats';
 export const PROFILE_COMMAND = '/set_profile';
 
+const HELP = [
+  '<b>Как пользоваться</b>',
+  '',
+  '1. Нажмите «🍽 План питания на неделю».',
+  '2. Ответьте на несколько вопросов: бюджет, сколько вас, что вы не едите, в каких магазинах покупаете.',
+  '3. Получите меню на 7 дней с рецептами и ценой каждого блюда.',
+  '',
+  'Не нравится блюдо — нажмите «Другое», и оно заменится на похожее по цене. Сердечко добавляет блюдо в избранное: такие блюда будут попадаться чаще.',
+  '',
+  'Список покупок можно отправить сюда, в чат: нажимайте на продукт, когда положили его в корзину.',
+  '',
+  'Цены берутся из открытых прайсов магазинов Сербии и обновляются каждый день. Цена в магазине может немного отличаться.',
+  '',
+  '/remind — напоминание раз в неделю, когда обновятся скидки.',
+].join('\n');
+
 const TEXT = '<b>План питания на неделю</b>\n\nНажмите кнопку ниже: приложение составит меню из рецептов по ценам магазинов Сербии.';
 
 export function plannerKeyboard(reminder = null) {
@@ -89,6 +105,16 @@ export async function handlePlannerUpdate(update, { db, api }) {
       await api.sendMessage({ chat_id: uid, ...shoppingListMessage(items, reminder), link_preview_options: { is_disabled: true } });
       return;
     }
+  }
+  const command = !cb && typeof msg.text === 'string' ? msg.text.trim().split(/[\s@]/)[0] : null;
+  if (command === '/help') {
+    await api.sendMessage({ chat_id: uid, text: HELP, parse_mode: 'HTML', reply_markup: plannerKeyboard(reminder), link_preview_options: { is_disabled: true } });
+    return;
+  }
+  if (command === '/remind') {
+    const text = reminder ? '🔔 Напоминание включено: раз в неделю, по четвергам вечером, пришлю сообщение, когда обновятся скидки.' : '🔕 Напоминание выключено. Включите — и раз в неделю, по четвергам вечером, я напомню собрать меню по свежим скидкам.';
+    await api.sendMessage({ chat_id: uid, text, reply_markup: { inline_keyboard: [[reminderButton(Boolean(reminder))]] } });
+    return;
   }
   if (!cb && uid === OWNER_ID && msg.text === STATS_COMMAND) {
     await api.sendMessage({ chat_id: uid, text: statsText(await usageStats(db)), parse_mode: 'HTML', link_preview_options: { is_disabled: true } });

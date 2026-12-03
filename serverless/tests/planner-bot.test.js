@@ -195,6 +195,20 @@ test('owner can set the bot description; others cannot', async () => {
   assert(set[1].description.length <= 512);
   assert(commands.some(([k, p]) => k === 'delete' && p.scope.type === 'default' && !p.language_code));
   assert(commands.some(([k, p]) => k === 'delete' && p.language_code === 'ru'));
-  assert.deepEqual(commands.at(-1), ['set', { commands: [{ command: 'start', description: 'Собрать меню на неделю' }], scope: { type: 'default' } }]);
+  const sets = commands.filter(([k]) => k === 'set').map(([, p]) => p);
+  assert.deepEqual(sets[0].scope, { type: 'default' });
+  assert.deepEqual(sets[0].commands.map(c => c.command), ['start', 'remind', 'help']);
+  assert.deepEqual(sets[1].scope, { type: 'chat', chat_id: OWNER_ID });
+  assert(sets[1].commands.some(c => c.command === 'stats'));
   assert.match(api.calls.at(-1)[1].text, /обновлено/);
+});
+
+test('/help explains the app and /remind shows a toggle', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await handlePlannerUpdate(privateMessage(5, '/help'), { db, api });
+  assert.match(api.calls.at(-1)[1].text, /Как пользоваться/);
+  assert.equal(api.calls.at(-1)[1].reply_markup.inline_keyboard[0][0].web_app.url, MEAL_PLANNER_URL);
+  await handlePlannerUpdate(privateMessage(5, '/remind'), { db, api });
+  assert.match(api.calls.at(-1)[1].text, /выключено/);
+  assert.equal(api.calls.at(-1)[1].reply_markup.inline_keyboard[0][0].callback_data, REMIND_ON);
 });

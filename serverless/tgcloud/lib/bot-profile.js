@@ -12,7 +12,17 @@ export const DESCRIPTION = [
 
 // The command menu (the "/" button). The old deals bot left /menu and /help
 // there; both scopes and languages it may have used are cleared first.
-export const COMMANDS = [{ command: 'start', description: 'Собрать меню на неделю' }];
+export const COMMANDS = [
+  { command: 'start', description: 'Собрать меню на неделю' },
+  { command: 'remind', description: 'Напоминание раз в неделю' },
+  { command: 'help', description: 'Как пользоваться' },
+];
+// Seen only by the owner, in the owner's own chat.
+export const OWNER_COMMANDS = [
+  ...COMMANDS,
+  { command: 'stats', description: 'Статистика бота' },
+  { command: 'set_profile', description: 'Обновить описание и меню бота' },
+];
 
 export async function applyCommands(api, ownerId) {
   const scopes = [{ type: 'default' }, { type: 'all_private_chats' }, { type: 'all_group_chats' }, { type: 'all_chat_administrators' }];
@@ -21,6 +31,7 @@ export async function applyCommands(api, ownerId) {
     try { await api.deleteMyCommands(language_code ? { scope, language_code } : { scope }); } catch {}
   }
   await api.setMyCommands({ commands: COMMANDS, scope: { type: 'default' } });
+  if (ownerId) await api.setMyCommands({ commands: OWNER_COMMANDS, scope: { type: 'chat', chat_id: ownerId } });
 }
 
 export async function applyBotProfile(api, ownerId) {
