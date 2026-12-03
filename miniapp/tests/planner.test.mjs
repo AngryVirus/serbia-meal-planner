@@ -152,3 +152,15 @@ test('a day adds up to a normal adult intake, with salads and light soups only a
  const sides=plan.filter(s=>s.side).map(s=>s.side);assert(sides.every(id=>recipeById[id].side));
  const q=pricePlan(plan,p,catalog,today),without=pricePlan(plan.map(({side,...s})=>s),p,catalog,today);assert(q.total>without.total,'extras are in the shopping list');
 });
+
+test('snacks fill five meals a day when the budget allows and go first when it is tight',async()=>{
+ const {mealType}=await import('../planner.js');
+ const meals=['breakfast','snack1','lunch','snack2','dinner'];
+ const rich=generatePlan({...defaults,budget:9000,adults:1,meals},catalog,0,today);
+ assert.equal(rich.filter(s=>mealType(s.meal)==='snack').length,14);
+ assert(rich.filter(s=>mealType(s.meal)==='snack').every(s=>recipeById[s.recipe].meal==='snack'&&!s.side));
+ assert.equal(rich.filter(s=>mealType(s.meal)!=='snack').length,21);
+ const poor=generatePlan({...defaults,budget:300,adults:2,meals},catalog,0,today);
+ assert.equal(poor.filter(s=>mealType(s.meal)!=='snack').length,21,'main meals are never dropped');
+ assert(poor.filter(s=>mealType(s.meal)==='snack').length<14,'snacks are dropped first');
+});

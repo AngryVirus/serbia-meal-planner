@@ -6,6 +6,7 @@ import {batchRecipes6} from './recipes-batch-6.js';
 import {batchRecipes2} from './recipes-batch-2.js';
 import {extraRecipes} from './recipes-extra.js';
 import {moreRecipes} from './more-recipes.js';
+import {snackRecipes} from './snacks.js';
 // Recipe amounts are raw ingredients per adult serving, in grams/ml/pieces.
 export const ingredients = {
  flour:{name:'Пшеничная мука',sr:'Brašno',unit:'г',group:'Крупы и хлеб',allergens:['gluten']},
@@ -130,7 +131,10 @@ recipes.push(
 );
 
 recipes.push(...moreRecipes, ...[{"id": "sausage-sandwich", "name": "Бутерброды с колбасой", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "sausage": 70}, "methods": ["raw"], "steps": ["Нарежьте хлеб и готовую к употреблению колбасу.", "Разложите колбасу на хлебе. Сырую колбасу для этого рецепта не используйте."], "style": "vegetables"}, {"id": "butter-bread", "name": "Хлеб со сливочным маслом", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "butter": 20}, "methods": ["raw"], "steps": ["Нарежьте хлеб.", "Намажьте размягчённым сливочным маслом."], "style": "vegetables"}, {"id": "cheese-bread", "name": "Бутерброды с белым сыром", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "cheese": 80}, "methods": ["raw"], "steps": ["Нарежьте хлеб, раскрошите сыр.", "Разложите сыр на хлебе."], "style": "vegetables"}, {"id": "sausage-cucumber-bread", "name": "Бутерброды с колбасой и огурцом", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "sausage": 70, "cucumber": 100}, "methods": ["raw"], "steps": ["Вымойте и нарежьте огурец.", "На хлеб положите готовую к употреблению колбасу и огурец."], "style": "vegetables"}, {"id": "cucumber-tomato-salad", "name": "Салат из огурцов и помидоров", "meal": "main", "minutes": 5, "items": {"cucumber": 200, "tomato": 200, "oil": 10}, "methods": ["raw"], "steps": ["Вымойте и нарежьте огурцы и помидоры.", "Перемешайте овощи и заправьте маслом."], "style": "vegetables"}, {"id": "cucumber-cheese-salad", "name": "Огуречный салат с белым сыром", "meal": "main", "minutes": 5, "items": {"cucumber": 200, "cheese": 100, "oil": 5}, "methods": ["raw"], "steps": ["Вымойте и нарежьте огурец.", "Добавьте раскрошенный сыр и масло. Перемешайте."], "style": "vegetables"}]);
-recipes.push(...extraRecipes, ...batchRecipes2, ...batchRecipes3, ...batchRecipes4, ...batchRecipes5, ...batchRecipes6);
+recipes.push(...extraRecipes, ...batchRecipes2, ...batchRecipes3, ...batchRecipes4, ...batchRecipes5, ...batchRecipes6, ...snackRecipes);
+// breakfast -> breakfast dishes, snack1/snack2 -> snacks, lunch/dinner -> main dishes.
+export const mealType=meal=>meal==='breakfast'?'breakfast':meal==='snack1'||meal==='snack2'?'snack':'main';
+export const mealOrder=['breakfast','snack1','lunch','snack2','dinner'];
 // Kind of dish, so one day does not become three salads or three sandwiches.
 export function dishKind(r){const n=r.name.toLowerCase();return /салат/.test(n)?'salad':/бутерброд|тост|сэндвич|^хлеб|гренк|лепёшк|пицц/.test(n)||r.items.bread>=80?'bread':/суп|борщ|щи\b|бульон/.test(n)?'soup':'dish';}
 // Light salads and soups (and small sandwiches at breakfast) are served as an
@@ -139,6 +143,7 @@ export function dishKind(r){const n=r.name.toLowerCase();return /салат/.tes
 // with the extras a day comes to about 2 000 kcal). Never more than 1.5x.
 for(const r of recipes){
  const k=recipeKcal(r),kind=dishKind(r);
+ if(r.meal==='snack'){r.side=false;continue;}
  r.side=r.meal==='main'?(kind==='salad'||kind==='soup')&&k<450:kind==='bread'&&k<=380;
  if(r.side)continue;
  const f=Math.min(1.5,Math.round((r.meal==='breakfast'?450:600)/Math.max(k,1)*10)/10);

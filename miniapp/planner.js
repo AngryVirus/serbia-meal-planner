@@ -1,6 +1,6 @@
 import {stores} from './stores.js';
-import {ingredients,recipes,recipeById,defaults,cookingMethods,dishKind} from './recipes.js';
-export {dishKind};
+import {ingredients,recipes,recipeById,defaults,cookingMethods,dishKind,mealType,mealOrder} from './recipes.js';
+export {dishKind,mealType,mealOrder};
 import {recipeKcal} from './nutrition.js';
 export const money=cents=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(cents/100)+' RSD';
 export function day(now=new Date()) {return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Belgrade',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
@@ -17,7 +17,7 @@ export function normalizeProfile(input={}){
  p.allergens=Array.isArray(p.allergens)?p.allergens.filter(x=>['gluten','milk','egg','nuts','soy','fish'].includes(x)):[];
  p.excluded=Array.isArray(p.excluded)?[...new Set(p.excluded.filter(k=>Object.hasOwn(ingredients,k)))]:[];
  p.stores=Array.isArray(p.stores)?p.stores.filter(x=>stores.some(s=>s.id===x)):defaults.stores;
- p.meals=Array.isArray(p.meals)?['breakfast','lunch','dinner'].filter(x=>p.meals.includes(x)):defaults.meals;
+ p.meals=Array.isArray(p.meals)?mealOrder.filter(x=>p.meals.includes(x)):defaults.meals;
  p.methods=Array.isArray(p.methods)?Object.keys(cookingMethods).filter(k=>p.methods.includes(k)):Object.keys(cookingMethods);
  p.shopping=p.shopping==='single'?'single':'multiple';
  const ids=v=>Array.isArray(v)?[...new Set(v.filter(id=>recipeById[id]))]:[];
@@ -26,7 +26,8 @@ export function normalizeProfile(input={}){
  return p;
 }
 export function allowed(r,p){
- return r.methods.every(m=>(p.methods||defaults.methods).includes(m))&&r.minutes<=p.maxMinutes&&Object.keys(r.items).every(k=>{
+ // Snacks skip the cooking-method and time limits: they are an apple or a yogurt.
+ return (r.meal==='snack'||r.methods.every(m=>(p.methods||defaults.methods).includes(m))&&r.minutes<=p.maxMinutes)&&Object.keys(r.items).every(k=>{
   const i=ingredients[k];return !(p.excluded||[]).includes(k)&&!i.allergens?.some(a=>p.allergens.includes(a))&&(p.diet==='any'||!i.animal)&&(p.diet!=='vegan'||(!i.vegetarian&&!i.allergens?.some(a=>['milk','egg'].includes(a))));
  });
 }
@@ -68,7 +69,7 @@ export function pricePlan(plan,profile,catalog,today=day()){
 }
 export function mealAvailability(profile){
  const p=normalizeProfile(profile),pool=recipes.filter(r=>allowed(r,p));
- const counts=Object.fromEntries(p.meals.map(meal=>[meal,pool.filter(r=>r.meal===(meal==='breakfast'?'breakfast':'main')).length]));
+ const counts=Object.fromEntries(p.meals.map(meal=>[meal,pool.filter(r=>r.meal===mealType(meal)).length]));
  return {counts,missing:p.meals.filter(meal=>!counts[meal])};
 }
 export function generatePlan(profile,catalog,seed=0,today=day()){
@@ -85,7 +86,8 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  // Balanced, not merely cheapest: spend toward the budget, keep protein in main
  // meals, sensible portions and different main products from meal to meal.
  const budget=p.budget*100,slots=p.days*p.meals.length,protein=['chicken','egg','cheese','beans','lentils','sausage'];
- const quality=(r,meal,plan,d)=>{let q=0;const k=recipeKcal(r),main=meal!=='breakfast',keys=mainKeys(r);
+ const quality=(r,meal,plan,d)=>{let q=0;const k=recipeKcal(r),main=mealType(meal)==='main',keys=mainKeys(r);
+  if(mealType(meal)==='snack')return Math.max(0,120-k,k-350)*40+(plan.some(s=>s.day===d&&s.recipe===r.id)?50000:0);
   if(main&&!protein.some(x=>r.items[x]))q+=15000;
   if(main&&p.diet==='any'&&r.items.chicken)q-=6000;
   if(!main&&(r.items.egg||r.items.cheese||r.items.yogurt||r.items.milk))q-=2500;
@@ -102,15 +104,15 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  // Light dishes (a 90 kcal salad, a thin soup) are not a meal on their own: leave
  // them out while enough fuller dishes remain for the chosen diet and exclusions.
  const filling={};
- for(const [type,floors] of [['breakfast',[330,250,0]],['main',[450,350,0]]]){const all=pool.filter(r=>r.meal===type&&!r.side);for(const f of floors){filling[type]=all.filter(r=>recipeKcal(r)>=f);if(filling[type].length>=Math.min(all.length,p.days*2))break;}}
+ for(const [type,floors] of [['breakfast',[330,250,0]],['main',[450,350,0]],['snack',[0]]]){const all=pool.filter(r=>r.meal===type&&!r.side);for(const f of floors){filling[type]=all.filter(r=>recipeKcal(r)>=f);if(filling[type].length>=Math.min(all.length,p.days*2))break;}}
  const sides={breakfast:pool.filter(r=>r.meal==='breakfast'&&r.side),main:pool.filter(r=>r.meal==='main'&&r.side)};
  let best=null;
  for(let attempt=0;attempt<6;attempt++){
   let plan=[],uses={},totals={};
   let qualitySum=0;
   for(let d=0;d<p.days;d++)for(const meal of p.meals){
-   const pace=budget*0.85*(plan.length+1)/slots;
-   const candidates=filling[meal==='breakfast'?'breakfast':'main'];
+   const at=d*p.meals.length+p.meals.indexOf(meal),pace=budget*0.85*(at+1)/slots;
+   const candidates=filling[mealType(meal)];
    let choice=null;
    for(const r of candidates){
     const next={...totals};for(const [k,v] of Object.entries(r.items))next[k]=(next[k]||0)+Math.ceil(v*portions(p));
@@ -120,14 +122,16 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
     const sameDay=plan.some(s=>s.day===d&&s.recipe===r.id)?80000:0;
     const qual=quality(r,meal,plan,d);
     const score=quote.missing*1e8+Math.max(0,quote.total-pace)*3+quote.total*0.15+repeat+sameDay+taste(r)+qual+(hash%13000);
-    if(!choice||score<choice.score)choice={r,next,score,qual,missing:quote.missing};
+    if(!choice||score<choice.score)choice={r,next,score,qual,missing:quote.missing,total:quote.total};
    }
+   // A snack is the first thing to go when the money runs short.
+   if(mealType(meal)==='snack'&&choice.total>budget*Math.min(1,(at+1.5)/slots))continue;
    totals=choice.next;qualitySum+=choice.qual;uses[choice.r.id]=(uses[choice.r.id]||0)+1;
    const slot={day:d,meal,recipe:choice.r.id};
    // An extra next to the main dish: soup at lunch, salad at dinner, a small
    // sandwich with a light breakfast. Skipped when the budget is already tight.
    const mainKind=dishKind(choice.r),dayKcal=plan.filter(s=>s.day===d).reduce((n,s)=>n+recipeKcal(recipeById[s.recipe])+(s.side?recipeKcal(recipeById[s.side]):0),0)+recipeKcal(choice.r),
-    wanted=dayKcal>=1950?[]:meal==='breakfast'?(recipeKcal(choice.r)<400&&mainKind!=='bread'?['bread']:[]):(meal==='lunch'?['soup','salad']:dayKcal<1800?['salad']:[]).filter(k=>k!==mainKind);
+    wanted=dayKcal>=1950||mealType(meal)==='snack'?[]:meal==='breakfast'?(recipeKcal(choice.r)<400&&mainKind!=='bread'?['bread']:[]):(meal==='lunch'?['soup','salad']:dayKcal<1800?['salad']:[]).filter(k=>k!==mainKind);
    let side=null;
    for(const kind of wanted){
     for(const r of sides[meal==='breakfast'?'breakfast':'main']){
@@ -140,7 +144,7 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
     }
     if(side)break;
    }
-   if(side&&side.total<=Math.min(budget*0.92,budget*(plan.length+2)/slots)){totals=side.next;uses[side.r.id]=(uses[side.r.id]||0)+1;slot.side=side.r.id;}
+   if(side&&side.total<=Math.min(budget*0.92,budget*(at+2)/slots)){totals=side.next;uses[side.r.id]=(uses[side.r.id]||0)+1;slot.side=side.r.id;}
    plan.push(slot);
   }
   const quote=pricer(demands(plan,p));const repeat=Object.values(uses).reduce((s,n)=>s+Math.max(0,n-2),0);
@@ -151,13 +155,13 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
 }
 export function replacement(plan,index,profile,catalog,today=day()){
  const p=normalizeProfile(profile),slot=plan[index];if(!slot)return null;
- const candidates=recipes.filter(r=>r.id!==slot.recipe&&r.meal===(slot.meal==='breakfast'?'breakfast':'main')&&allowed(r,p));
+ const candidates=recipes.filter(r=>r.id!==slot.recipe&&r.meal===mealType(slot.meal)&&allowed(r,p));
  const ranked=candidates.map(r=>{const next=plan.map((s,i)=>i===index?{...s,recipe:r.id}:s),q=pricePlan(next,p,catalog,today);return {next,score:q.missing*1e9+Math.max(0,q.total-p.budget*100)*100+q.total+plan.filter(s=>s.recipe===r.id).length*30000};}).sort((a,b)=>a.score-b.score);
  return ranked[0]?.next||null;
 }
 export function replaceWith(plan,index,recipeId,profile){
  const p=normalizeProfile(profile),slot=plan[index],r=recipeById[recipeId];
- if(!slot||!r||!allowed(r,p)||r.meal!==(slot.meal==='breakfast'?'breakfast':'main'))return null;
+ if(!slot||!r||!allowed(r,p)||r.meal!==mealType(slot.meal))return null;
  return plan.map((s,i)=>i===index?{...s,recipe:recipeId}:s);
 }
 export function shoppingText(quote){return quote.lines.filter(l=>l.need>0).map(l=>`${ingredients[l.key].name}: ${l.need} ${ingredients[l.key].unit}${l.offer?` — ${l.offer.loose?"на развес":l.packs+" уп."} × ${l.offer.name} · ${l.offer.format} · ${money(l.cost)}`:' — цену уточнить'}`).join('\n');}
@@ -168,7 +172,7 @@ export function exclusionSuggestions(profile){
  if(!missing.length||!p.excluded.length)return [];
  const pool=recipes.filter(r=>allowed(r,{...p,excluded:[]}));
  let sets=[[]];
- for(const meal of [...new Set(missing.map(m=>m==='breakfast'?'breakfast':'main'))]){
+ for(const meal of [...new Set(missing.map(mealType))]){
   const options=pool.filter(r=>r.meal===meal).map(r=>p.excluded.filter(k=>Object.hasOwn(r.items,k)));
   const unique=new Map();
   for(const a of sets)for(const b of options){const keys=[...new Set([...a,...b])].sort();unique.set(keys.join(','),keys);}
@@ -179,7 +183,7 @@ export function exclusionSuggestions(profile){
 
 export function pantryMatches(profile){
  const p=normalizeProfile(profile);
- return recipes.filter(r=>allowed(r,p)).map(r=>{
+ return recipes.filter(r=>r.meal!=='snack'&&allowed(r,p)).map(r=>{
   const needs=Object.entries(r.items).map(([key,n])=>({key,missing:p.pantry[key]>0?0:Math.ceil(n*portions(p))}));
   return {recipe:r,missing:needs.filter(n=>n.missing),matched:needs.filter(n=>p.pantry[n.key]>0).length};
  }).filter(x=>x.matched>0).sort((a,b)=>a.missing.length-b.missing.length||b.matched-a.matched||a.recipe.minutes-b.recipe.minutes);
