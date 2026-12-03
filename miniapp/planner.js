@@ -47,7 +47,7 @@ export function createPricer(catalog,p,today=day()){
   const ck=[key,need,store].join('|');let picked=cache.get(ck);
   if(picked===undefined){
    picked=null;
-   for(const o of byIngredient[key]||[]){if(store&&o.storeKey!==store)continue;const packs=Math.ceil(need/o.amount),cost=packs*o.price;
+   for(const o of byIngredient[key]||[]){if(store&&o.storeKey!==store)continue;const packs=o.loose?need/o.amount:Math.ceil(need/o.amount),cost=o.loose?Math.ceil(need*o.price/o.amount):packs*o.price;
     if(!picked||cost<picked.cost||(cost===picked.cost&&packs*o.amount<picked.packs*picked.offer.amount))picked={offer:o,packs,cost,leftover:packs*o.amount-need};
    }cache.set(ck,picked);
   }
@@ -114,7 +114,7 @@ export function replaceWith(plan,index,recipeId,profile){
  if(!slot||!r||!allowed(r,p)||r.meal!==(slot.meal==='breakfast'?'breakfast':'main'))return null;
  return plan.map((s,i)=>i===index?{...s,recipe:recipeId}:s);
 }
-export function shoppingText(quote){return quote.lines.filter(l=>l.need>0).map(l=>`${ingredients[l.key].name}: ${l.need} ${ingredients[l.key].unit}${l.offer?` — ${l.packs} уп. × ${l.offer.name} · ${l.offer.format} · ${money(l.cost)}`:' — цену уточнить'}`).join('\n');}
+export function shoppingText(quote){return quote.lines.filter(l=>l.need>0).map(l=>`${ingredients[l.key].name}: ${l.need} ${ingredients[l.key].unit}${l.offer?` — ${l.offer.loose?"на развес":l.packs+" уп."} × ${l.offer.name} · ${l.offer.format} · ${money(l.cost)}`:' — цену уточнить'}`).join('\n');}
 
 // Suggest only explicit changes to dislikes; never relax allergies or diet.
 export function exclusionSuggestions(profile){
