@@ -1,5 +1,6 @@
 // AI-generated serving illustrations. Each recipe has a distinct image cell.
 export const foodPhotos={
+  "pasta-cheese-yogurt": {"file": "pasta-cheese-yogurt"},
   "oats-apple": {
     "sheet": 0,
     "col": 0,
