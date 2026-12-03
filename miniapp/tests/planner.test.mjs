@@ -89,11 +89,12 @@ test('expanded collection is valid and covers simple one-method meals',()=>{
 test('new vegan breakfasts support raw, baked and stewed full-week plans',()=>{
  for(const method of ['raw','bake','stew']){
   const p=normalizeProfile({...defaults,diet:'vegan',allergens:['milk','egg'],methods:[method],maxMinutes:45});
-  // Too few vegan dinners for one method is reported, not filled with one dish 14 times.
+  // Too few vegan dinners for one method still gives a menu: dishes repeat across
+  // the week, and twice in one day only when a single dish fits at all.
   let plan;try{plan=generatePlan(p,catalog,0,today);}catch(e){assert.equal(e.code,'recipe_coverage',method);continue;}
   assert.equal(plan.length,21,method);
-  const uses={};for(const s of plan)uses[s.recipe]=(uses[s.recipe]||0)+1;
-  assert(Math.max(...Object.values(uses))<=3,method);
+  const mains=new Set(plan.filter(s=>recipeById[s.recipe].meal==='main').map(s=>s.recipe));
+  if(mains.size>1)for(let d=0;d<7;d++){const ids=plan.filter(s=>s.day===d).map(s=>s.recipe);assert.equal(new Set(ids).size,ids.length,method+' day '+d);}
   for(const slot of plan){
    const recipe=recipeById[slot.recipe];
    assert(allowed(recipe,p),recipe.id);

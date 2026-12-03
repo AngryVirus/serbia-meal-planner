@@ -82,7 +82,11 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  // Taste: liked dishes and their main products come first, disliked dishes last.
  const mainKeys=r=>Object.entries(r.items).filter(([k])=>!['salt','oil','onion'].includes(k)).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>e[0]);
  const likedKeys=new Set(p.likes.flatMap(id=>mainKeys(recipeById[id]))),dislikedKeys=new Set(p.dislikes.flatMap(id=>mainKeys(recipeById[id])).filter(k=>!likedKeys.has(k)));
- const taste=r=>(p.likes.includes(r.id)?-30000:0)+(p.dislikes.includes(r.id)?3e7:0)+mainKeys(r).reduce((s,k)=>s+(likedKeys.has(k)?-8000:0)+(dislikedKeys.has(k)?8000:0),0);
+ // Products at home come first: dishes built on them are preferred, so they get
+ // used up. With nothing at home every dish is bought in full, as usual.
+ const home=new Set(Object.keys(p.pantry)),basics=['salt','oil','onion'];
+ const fromHome=r=>home.size?mainKeys(r).filter(k=>home.has(k)).length*6000+Object.keys(r.items).filter(k=>home.has(k)&&!basics.includes(k)).length*2000:0;
+ const taste=r=>-fromHome(r)+(p.likes.includes(r.id)?-30000:0)+(p.dislikes.includes(r.id)?3e7:0)+mainKeys(r).reduce((s,k)=>s+(likedKeys.has(k)?-8000:0)+(dislikedKeys.has(k)?8000:0),0);
  // Balanced, not merely cheapest: spend toward the budget, keep protein in main
  // meals, sensible portions and different main products from meal to meal.
  const meats=['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna'],budget=p.budget*100,slots=p.days*p.meals.length,protein=['chicken','egg','cheese','beans','lentils','sausage','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna'];
@@ -115,7 +119,9 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   const have=filling[type].filter(r=>pricer(Object.fromEntries(Object.entries(r.items).map(([k,v])=>[k,Math.ceil(v*portions(p))]))).missing===0).length;
   if(have<Math.ceil(slotsOfType/2))caps[type]=3;
   const need=Math.ceil(slotsOfType/3);
-  if(have<need){const error=Error(`С такими настройками подходит слишком мало блюд: для разнообразного меню нужно хотя бы ${need} разных ${type==='main'?'обедов и ужинов':'завтраков'}, а с этими ограничениями подходит только ${have}: для остальных блюд в прайсах выбранных магазинов нет нужных продуктов или они не проходят по времени и способу готовки. Разрешите больше времени на готовку, другие способы приготовления или добавьте магазины. Продукты, которые есть дома, тут ни при чём: они просто не попадают в список покупок.`);error.code='recipe_coverage';throw error;}
+  // Too small a choice is not a dead end: the menu is still built, a dish just
+  // comes back more often, and the menu page says how to get more variety.
+  if(have<need){if(!have){const error=Error(`С такими настройками не подходит ни одного ${type==='main'?'обеда или ужина':'завтрака'}: в прайсах выбранных магазинов нет нужных продуктов или блюда не проходят по времени и способу готовки. Разрешите больше времени на готовку, другие способы приготовления или добавьте магазины.`);error.code='recipe_coverage';throw error;}caps[type]=Math.ceil(slotsOfType/have)+1;}
  }
  const sides={breakfast:pool.filter(r=>r.meal==='breakfast'&&r.side),main:pool.filter(r=>r.meal==='main'&&r.side)};
  let best=null;
