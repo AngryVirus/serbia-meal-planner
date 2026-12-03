@@ -49,6 +49,7 @@ export function dishPresentation(r){
 }
 export function dishArt(recipe){
  const photo=foodPhotos[recipe?.id];
+ if(photo?.file)return `<svg class="food-photo" viewBox="0 64 1024 896" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-recipe-art="${escape(recipe.id)}"><image href="./assets/food/dish/${escape(photo.file)}.webp" width="1024" height="1024"/></svg>`;
  if(photo)return `<svg class="food-photo" viewBox="${photo.col*384} ${photo.row*1024/3} 384 ${1024/3}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-recipe-art="${escape(recipe.id)}"><image href="./assets/food/sheet-${photo.sheet}.webp" width="1536" height="1024"/></svg>`;
  // The calculation screen uses an empty plate, never a generic food-filled dish.
  if(!recipe?.items)return '<svg viewBox="0 0 360 280" aria-hidden="true"><ellipse cx="180" cy="150" rx="110" ry="100" fill="#fffaf0" stroke="#d8ccba" stroke-width="3"/><ellipse cx="180" cy="150" rx="85" ry="77" fill="#f3ecdf" stroke="#e6ddcf" stroke-width="2"/></svg>';
