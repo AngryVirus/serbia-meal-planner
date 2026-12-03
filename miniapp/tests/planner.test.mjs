@@ -127,8 +127,8 @@ test('recovery suggestions restore all meals without relaxing allergies or diet'
 });
 
 test('new store preferences persist and a store without prices is never free',()=>{
- for(const store of ['aman','metro','matijevic','mixmarkt'])assert.deepEqual(normalizeProfile({...defaults,stores:[store]}).stores,[store]);
- const p={...defaults,stores:['mixmarkt']};const q=pricePlan([{day:0,meal:'breakfast',recipe:'oats-apple'}],p,catalog,today);
+ for(const store of ['aman','metro','matijevic','idea'])assert.deepEqual(normalizeProfile({...defaults,stores:[store]}).stores,[store]);
+ const p={...defaults,stores:['lidl']};const q=pricePlan([{day:0,meal:'breakfast',recipe:'oats-apple'}],p,{offers:[],sources:[]},today);assert.deepEqual(normalizeProfile({...defaults,stores:['mixmarkt']}).stores,[]);
  assert.ok(q.missing>0);assert.equal(q.complete,false);assert.equal(q.withinBudget,false);
 });
 

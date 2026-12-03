@@ -4,7 +4,6 @@ export const stores=[
  {id:'maxi',name:'Maxi',local:'Макси',feed:true},
  {id:'idea',name:'IDEA',local:'Идеа · Рода · Меркатор',feed:true},
  {id:'aman',name:'Aman',local:'Аман',feed:true},
- {id:'mixmarkt',name:'Mix Markt',local:'Микс Маркт',feed:false},
  {id:'metro',name:'METRO',local:'Метро',feed:true},
  {id:'matijevic',name:'Matijević',local:'Матиевич',feed:true},
  {id:'gomex',name:'Gomex',local:'Гомекс',feed:true}

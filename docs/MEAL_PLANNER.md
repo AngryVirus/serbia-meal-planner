@@ -145,12 +145,11 @@ iPhone/Android и поведения внутри Telegram нужна перед
 
 ### Магазины
 
-Общий список в `miniapp/stores.js`: Lidl, Maxi, Aman, Mix Markt, METRO,
-Matijević и Gomex. Выбор сохраняется независимо от наличия свежих цен.
-`collector.meal_catalog` по умолчанию обновляет шесть поддерживаемых источников.
-Mix Markt доступен как предпочтение, без подключённого прайса; его товары
-не оцениваются по ценам другой сети. Неполная стоимость явно отмечается.
-Официальный список магазинов Mix Markt: https://www.mixmarkt.eu/sr/srbija/prodavnice/.
+Список в `miniapp/stores.js`: Lidl, Maxi, IDEA / Roda / Mercator, Aman, METRO,
+Matijević и Gomex — только сети с официальным открытым прайсом.
+`collector.meal_catalog` обновляет их каждое утро при публикации сайта
+(`.github/workflows/pages.yml`). Если сеть не ответила, остаются её последние
+цены; приложение не использует прайсы старше двух дней.
 
 ### Подбор по запасам
 
