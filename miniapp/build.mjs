@@ -8,4 +8,11 @@ for(const file of ['index.html','cookbook.html','cookbook.js','style.css','exper
 await fs.copyFile(path.join(root,'data/catalog.json'),path.join(out,'data/catalog.json'));
 await fs.copyFile(path.join(root,'data/world-recipes.json'),path.join(out,'data/world-recipes.json'));
 await fs.cp(path.join(root,'assets'),path.join(out,'assets'),{recursive:true});
+// Version every page and module link so Telegram never mixes old and new files.
+const version=Date.now().toString(36);
+for(const file of await fs.readdir(out)){
+ if(!/\.(html|js)$/.test(file))continue;
+ const p=path.join(out,file),text=await fs.readFile(p,'utf8');
+ await fs.writeFile(p,text.replace(/((?:from|import)\s*\(?\s*['"]|(?:src|href)=")(\.\/[\w.-]+\.(?:js|css))(['"])/g,`$1$2?v=${version}$3`));
+}
 console.log('Static Mini App built in '+out);
