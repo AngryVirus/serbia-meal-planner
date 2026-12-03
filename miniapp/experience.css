@@ -82,3 +82,54 @@ body[data-route=setup] #main{padding-bottom:var(--quiz-bottom)}body[data-route=r
 @keyframes gen-check{to{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.generation-steps li,.generation-steps span{animation:none;opacity:1;transform:none}}
 .quiz-store .store-wordmark{margin-top:12px!important;max-width:100%;overflow-wrap:anywhere}
+/* Store cards: small check in the corner, name never under it */
+.quiz-store,.quiz-store:last-child:nth-child(odd){padding:28px 8px 12px}
+.quiz-store .option-check{width:18px;height:18px;top:7px;right:7px}
+.quiz-store .option-check svg{width:12px;height:12px}
+.quiz-store .store-wordmark{margin-top:0!important;font-size:clamp(.95rem,4.2vw,1.0625rem)}
+/* Diet emoji */
+.option-emoji{font-size:1.75rem;line-height:1;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:var(--soft-blue);flex-shrink:0}
+/* Allergy and dislike chips */
+.chip-section{margin:6px 0 18px}
+.chip-title{display:block;font-size:.75rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.emoji-chips{display:flex;flex-wrap:wrap;gap:8px}
+.emoji-chips.excluded-grid{display:flex;grid-template-columns:none}
+.choice.emoji-chip{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;border:1.5px solid var(--border);background:#fff;font-size:.9375rem;font-weight:600;min-height:0;width:auto}
+.choice.emoji-chip span{font-size:1.15rem;line-height:1}
+.choice.emoji-chip[aria-pressed=true]{border-color:var(--primary);background:var(--soft-blue);color:var(--primary)}
+.choice.emoji-chip[hidden]{display:none}
+.chip-section .pantry-search-wrap{margin-bottom:10px}
+/* Taste cards */
+.taste-stack{position:relative;margin:8px auto 14px;max-width:360px}
+.taste-card{position:relative;background:#fff;border:1px solid var(--border);border-radius:26px;overflow:hidden;box-shadow:0 14px 34px #162d4318;touch-action:pan-y;user-select:none;cursor:grab;transition:box-shadow .2s}
+.taste-photo{aspect-ratio:1/1;overflow:hidden}
+.taste-photo svg,.taste-photo img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.taste-info{padding:14px 16px 16px}
+.taste-info strong{display:block;font-size:1.125rem;line-height:1.3}
+.taste-info small{color:var(--primary);font-weight:700}
+.taste-stamp{position:absolute;top:18px;padding:6px 12px;border-radius:10px;font-weight:800;border:2px solid;opacity:0;transition:opacity .15s;background:#fffc}
+.taste-stamp.like{left:16px;color:#2e7d4f;transform:rotate(-10deg)}
+.taste-stamp.nope{right:16px;color:#b8333f;transform:rotate(10deg)}
+.taste-card.to-like .taste-stamp.like,.taste-card.to-nope .taste-stamp.nope{opacity:1}
+.taste-actions{display:flex;align-items:center;justify-content:center;gap:22px;margin-bottom:8px}
+.taste-btn{width:68px;height:68px;border-radius:50%;border:0;background:#fff;box-shadow:0 8px 20px #162d4320;font-size:1.6rem;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+.taste-btn span{font-size:.625rem;font-weight:700;margin-top:2px}
+.taste-btn.like{color:#2e7d4f}.taste-btn.nope{color:#b8333f}
+.taste-count{font-size:.875rem;font-weight:700;color:var(--muted);min-width:56px;text-align:center}
+.taste-done{text-align:center;background:#fff;border:1px solid var(--border);border-radius:24px;padding:28px 18px}
+.taste-done>span{font-size:2.5rem}
+.taste-done h3{margin:8px 0 6px}
+.taste-done p{color:var(--muted);margin:0 0 8px}
+.taste-ghost{position:absolute;inset:0;z-index:2;pointer-events:none}
+.choice.option-row>span.option-emoji{flex:0 0 48px;width:48px;height:48px}
+.taste-stack{max-width:300px}
+.taste-photo{aspect-ratio:auto;height:min(34vh,260px)}
+.taste-info{padding:10px 14px 12px}
+.taste-info strong{font-size:1rem}
+.taste-actions{margin-bottom:calc(var(--quiz-bottom) - 40px)}
+.taste-btn{width:60px;height:60px}
+.taste-photo{height:min(28vh,240px)}
+.taste-info{padding:10px 14px 34px;text-align:center}
+.taste-actions{position:relative;z-index:3;margin-top:-44px;margin-bottom:calc(var(--quiz-bottom) - 30px)}
+.taste-photo{height:min(23vh,230px)}
+.taste-actions{margin-top:-40px}

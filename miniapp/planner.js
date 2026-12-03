@@ -18,6 +18,8 @@ export function normalizeProfile(input={}){
  p.meals=Array.isArray(p.meals)?['breakfast','lunch','dinner'].filter(x=>p.meals.includes(x)):defaults.meals;
  p.methods=Array.isArray(p.methods)?Object.keys(cookingMethods).filter(k=>p.methods.includes(k)):Object.keys(cookingMethods);
  p.shopping=p.shopping==='single'?'single':'multiple';
+ const ids=v=>Array.isArray(v)?[...new Set(v.filter(id=>recipeById[id]))]:[];
+ p.likes=ids(p.likes);p.dislikes=ids(p.dislikes).filter(id=>!p.likes.includes(id));
  p.pantry=Object.fromEntries(Object.entries(p.pantry||{}).filter(([k,v])=>ingredients[k]&&Number.isFinite(+v)&&+v>0).map(([k,v])=>[k,Math.min(100000,+v)]));
  return p;
 }
@@ -74,6 +76,10 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  if(!p.meals.length)throw Error('Выберите хотя бы один приём пищи.');
  const pool=recipes.filter(r=>allowed(r,p)),pricer=createPricer(catalog,p,today);
  const missing=mealAvailability(p).missing;if(missing.length){const names={breakfast:'завтрака',lunch:'обеда',dinner:'ужина'};const error=Error('Пока мало рецептов для '+missing.map(m=>names[m]).join(', ')+'. Проверьте способы готовки, время и питание.');error.code='recipe_coverage';throw error;}
+ // Taste: liked dishes and their main products come first, disliked dishes last.
+ const mainKeys=r=>Object.entries(r.items).filter(([k])=>!['salt','oil','onion'].includes(k)).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>e[0]);
+ const likedKeys=new Set(p.likes.flatMap(id=>mainKeys(recipeById[id]))),dislikedKeys=new Set(p.dislikes.flatMap(id=>mainKeys(recipeById[id])).filter(k=>!likedKeys.has(k)));
+ const taste=r=>(p.likes.includes(r.id)?-30000:0)+(p.dislikes.includes(r.id)?3e7:0)+mainKeys(r).reduce((s,k)=>s+(likedKeys.has(k)?-8000:0)+(dislikedKeys.has(k)?8000:0),0);
  let best=null;
  for(let attempt=0;attempt<6;attempt++){
   let plan=[],uses={},totals={};
@@ -86,7 +92,7 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
     const hash=[...r.id].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,(seed+1)*17+attempt*239+d*97+meal.length);
     const repeat=(uses[r.id]||0)*(attempt<3?25000:9000);
     const sameDay=plan.some(s=>s.day===d&&s.recipe===r.id)?80000:0;
-    const score=quote.missing*1e8+quote.total+repeat+sameDay+(hash%13000);
+    const score=quote.missing*1e8+quote.total+repeat+sameDay+taste(r)+(hash%13000);
     if(!choice||score<choice.score)choice={r,next,score};
    }
    totals=choice.next;uses[choice.r.id]=(uses[choice.r.id]||0)+1;plan.push({day:d,meal,recipe:choice.r.id});
