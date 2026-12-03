@@ -18,6 +18,16 @@ const rules={
  apple:[/\bjabuk[ae]\b/,/sok|kas|pire|sirce|cips|sus|kompot|strudl|caj|nektar|dzem|pouch|rolnic|palacin|miks|mix|pite|karam|palac|salat/],
  banana:[/\bbanan[ae]\b/,/sok|kas|pire|cips|sus|cokol|keks|jogurt|puding|mlek|nektar|vafl|ukus|protein|top|grask|shallot|luk|kolut|przen|zitaric|alpro/],
  mushroom:[/\bsampinjon\w*\b/,/marin|konz|seckan|sos|supa|pica|testen|sir|sirom/],
+ mince:[/\bmleven\w* (?:svinjsk\w* |junec\w* )?meso\b|\bmeso mleven\w*|\b(?:svinjsk\w*|junec\w*) mleven\w* meso\b/,/pilec|curec|karabat|dodatak|zacin|organsk|telec|mangulic|cevap|pljesk/],
+ pork:[/\bsvinj\w* (?:but|plecka|vrat|kare|meso za gulas)\b|\bsv meso za gulas\b/,/dim|suv|narezak|marin|koz|kostim|slanin|rebar|susenj|barbecue|carnex|boranij|grasak|polupriprem|butcher|podlakt|kolen|butkic|\bfile\b/],
+ beef:[/\b(?:junec\w*|juneci|juneca|jun) (?:meso za gulas|kockice za gulas|plecka|snicl\w*|rozbratn\w*)\b|\bmeso za gulas junec\w*/,/dimlj|organsk|wagyu|narez|pasteta|supa|kost|jetra|srce|skemb|brizl|rebr|grudi|trbusin|kobas|salam|prsut|pljesk|cevap|mleven|rostilj|hrana|biftek|bift\b|odlezal|zrenj|rezerv/],
+ cevapi:[/\bcevap\w*\b/,/zacin|dodatak|smesa|pilec|jagnjec|protein|rolovan|pancet|slanin|pikant|lepinj|gotov|pecen/],
+ pljeskavica:[/\bpljeskavic\w*\b/,/zacin|dodatak|riblj|\briba\b|\brib\b|povrc|veggie|pilec|pileca|protein|gurman|lepinj|gotov|pecen|cevap/],
+ grillSausage:[/\bkobasic\w* (?:za rostilj|rostiljsk\w*|rostilj|domaca)\b|\b(?:rostilj|rostiljsk\w*) kobasic\w*/,/dimlj|\bsir\b|pilec|ljut|slaninsk|cajn|suv|kulen|famis/],
+ bacon:[/\bslanin\w*\b/,/cips|flips|kubeti|dvopek|majonez|kreker|brusket|djevrek|rolls|testo|dodatak|pasulj|narezak|sa slaninom|kobasic|ukus|grill|piccante|rolovan|marin|chips|baren|koz|kost|omotu|okrajc|rostilj|obradjen|suvl/],
+ fish:[/\boslic\w*\b/,/pastet|patelin|ulj|panir|a la|bakalar|riblj|pljeskav|proizvod/],
+ tuna:[/\btunjevin\w*\b|\btuna\b/,/salat|pastet|pate|mack|hrana|steak|odresc|grasak|pasulj|leb|kukuruz|povrc|tomato|meks|ital|balkan|medit|dalmat|kecap|prot|namaz|\bsal\b|kuskus|kukur|mexico|snicl/],
+ sauerkraut:[/\bkisel\w* kupus\b|\bkupus kisel\w*\b/,/salat|rolnic|sarma|sok/],
  chicken:[/\bpilec\w* (?:mini )?file\b/,/marin|dim|pohov|panir|gotov|sos|salat|sunka|prsa|crevu|kulen|sunk|vir|nachos|rolovan|sous|kuvan/],
  egg:[/\bjaja\b/,/cokol|testen|prah|prepel|boj/],
  milk:[/\bmleko\b/,/kiselo|cokol|kokos|soj|badem|ovas|ovs|pirinc|kafu|prah|kondenz|mac|telo|body|dove|soy|alpro|odoj|beb|hipp|nan|aptamil|coko|pavlod|derm|kozic|maska|aquav|eco spf|sunc|posle|nakon|kosil|baby|vit |pumpa|becut|set /],
@@ -36,9 +46,10 @@ const rules={
 };
 const forbidden=/\b(?:hrana|mack|ps[aei]|dog|cat|sapun|sampon|krema|kupka|posuda|solja|igracka|zacinska|seme|keks|kekse|smoothie|smuti|kakao|kikirik\w*|kiselis|so tasty|boom box|namaz|tortilj\w*|konzerv|mesano|smesa|dezert\w*|bombon|kolac|pauc|krem|sladoled|sok|napitak|pudin|gotov|sos|spf\w*|nivea|derm\w*|pavlod\w*|kos[aeu]\w*|coko|choco|cips|chips|kroket\w*|vafl\w*|losion|gel|deo|kupanj\w*|tus|zubn\w*|glade|boj[ae]|kos[ae]|sunc[ae]|sun|pran\w*|sredst\w*|kasic\w*|hipp|juvitana|nutrino|pringles)\b/;
 // Fresh produce sold by weight: the feed's own unit «kg» is the sale basis.
-const loose=new Set(['potato','carrot','onion','tomato','pepper','cabbage','apple','banana','zucchini','cucumber','mushroom']);
+const loose=new Set(['potato','carrot','onion','tomato','pepper','cabbage','apple','banana','zucchini','cucumber','mushroom','pork','beef','fish','sauerkraut','cevapi','pljeskavica','bacon','grillSausage']);
 export function classify(offer){
- const n=normalize(offer.name);
+ // «Mešano mleveno meso» is ordinary mixed mince, not a mixed product.
+ const n=normalize(offer.name).replace(/\bmesano (mleven\w* meso)\b/,'$1');
  if(/-\d+\s*kom\b/i.test(offer.name))return null; // wholesale pallet rows
  if(forbidden.test(n)||/\b(?:cca|ca|rinfuz|rinfuza|dzak)\b/.test(n))return null;
  for(const [key,[include,exclude]] of Object.entries(rules)){
@@ -53,7 +64,7 @@ export function classify(offer){
   const kind=ingredients[key].unit==='г'?'weight':ingredients[key].unit==='мл'?'volume':'pieces';
   if(!measure||measure.kind!==kind)return null;
   // Reject very small sachets, seasoning quantities and implausible packages.
-  if(kind==='weight'&&(measure.amount<(key==='salt'?100:150)||measure.amount>10000))return null;
+  if(kind==='weight'&&(measure.amount<(key==='salt'?100:key==='tuna'?140:150)||measure.amount>10000))return null;
   if(kind==='volume'&&(measure.amount<200||measure.amount>5000))return null;
   return byWeight?{ingredient:key,amount:1000,loose:true}:{ingredient:key,amount:measure.amount};
  }

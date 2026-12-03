@@ -7,6 +7,7 @@ import {batchRecipes2} from './recipes-batch-2.js';
 import {extraRecipes} from './recipes-extra.js';
 import {moreRecipes} from './more-recipes.js';
 import {snackRecipes} from './snacks.js';
+import {meatRecipes} from './recipes-meat.js';
 // Recipe amounts are raw ingredients per adult serving, in grams/ml/pieces.
 export const ingredients = {
  flour:{name:'Пшеничная мука',sr:'Brašno',unit:'г',group:'Крупы и хлеб',allergens:['gluten']},
@@ -33,6 +34,16 @@ export const ingredients = {
  banana:{name:'Бананы',sr:'Banana',unit:'г',group:'Овощи и фрукты'},
  mushroom:{name:'Шампиньоны',sr:'Šampinjoni',unit:'г',group:'Овощи и фрукты'},
  chicken:{name:'Куриное филе',sr:'Pileći file',unit:'г',group:'Мясо, яйца и молочное',animal:true},
+ mince:{name:'Мясной фарш',sr:'Mleveno meso',unit:'г',group:'Мясо, яйца и молочное',animal:true},
+ pork:{name:'Свинина (лопатка, окорок или шея)',sr:'Svinjsko meso',unit:'г',group:'Мясо, яйца и молочное',animal:true},
+ beef:{name:'Говядина для гуляша',sr:'Juneće meso',unit:'г',group:'Мясо, яйца и молочное',animal:true},
+ cevapi:{name:'Чевапчичи сырые',sr:'Ćevapi',unit:'г',group:'Мясо, яйца и молочное',animal:true,allergens:['soy','gluten'],labelCheck:true},
+ pljeskavica:{name:'Плескавица сырая',sr:'Pljeskavica',unit:'г',group:'Мясо, яйца и молочное',animal:true,allergens:['soy','gluten'],labelCheck:true},
+ grillSausage:{name:'Колбаски для гриля',sr:'Roštilj kobasica',unit:'г',group:'Мясо, яйца и молочное',animal:true,allergens:['milk','soy','gluten','egg'],labelCheck:true},
+ bacon:{name:'Копчёная грудинка',sr:'Dimljena slanina',unit:'г',group:'Мясо, яйца и молочное',animal:true},
+ fish:{name:'Хек (минтай, рыбное филе)',sr:'Oslić',unit:'г',group:'Мясо, яйца и молочное',animal:true,allergens:['fish']},
+ tuna:{name:'Тунец консервированный',sr:'Tunjevina',unit:'г',group:'Мясо, яйца и молочное',animal:true,allergens:['fish']},
+ sauerkraut:{name:'Квашеная капуста',sr:'Kiseli kupus',unit:'г',group:'Овощи и фрукты'},
  egg:{name:'Яйца',sr:'Jaja',unit:'шт.',group:'Мясо, яйца и молочное',vegetarian:true,allergens:['egg']},
  milk:{name:'Молоко',sr:'Mleko',unit:'мл',group:'Мясо, яйца и молочное',vegetarian:true,allergens:['milk']},
  yogurt:{name:'Йогурт без добавок',sr:'Jogurt',unit:'г',group:'Мясо, яйца и молочное',vegetarian:true,allergens:['milk']},
@@ -131,7 +142,7 @@ recipes.push(
 );
 
 recipes.push(...moreRecipes, ...[{"id": "sausage-sandwich", "name": "Бутерброды с колбасой", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "sausage": 70}, "methods": ["raw"], "steps": ["Нарежьте хлеб и готовую к употреблению колбасу.", "Разложите колбасу на хлебе. Сырую колбасу для этого рецепта не используйте."], "style": "vegetables"}, {"id": "butter-bread", "name": "Хлеб со сливочным маслом", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "butter": 20}, "methods": ["raw"], "steps": ["Нарежьте хлеб.", "Намажьте размягчённым сливочным маслом."], "style": "vegetables"}, {"id": "cheese-bread", "name": "Бутерброды с белым сыром", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "cheese": 80}, "methods": ["raw"], "steps": ["Нарежьте хлеб, раскрошите сыр.", "Разложите сыр на хлебе."], "style": "vegetables"}, {"id": "sausage-cucumber-bread", "name": "Бутерброды с колбасой и огурцом", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "sausage": 70, "cucumber": 100}, "methods": ["raw"], "steps": ["Вымойте и нарежьте огурец.", "На хлеб положите готовую к употреблению колбасу и огурец."], "style": "vegetables"}, {"id": "cucumber-tomato-salad", "name": "Салат из огурцов и помидоров", "meal": "main", "minutes": 5, "items": {"cucumber": 200, "tomato": 200, "oil": 10}, "methods": ["raw"], "steps": ["Вымойте и нарежьте огурцы и помидоры.", "Перемешайте овощи и заправьте маслом."], "style": "vegetables"}, {"id": "cucumber-cheese-salad", "name": "Огуречный салат с белым сыром", "meal": "main", "minutes": 5, "items": {"cucumber": 200, "cheese": 100, "oil": 5}, "methods": ["raw"], "steps": ["Вымойте и нарежьте огурец.", "Добавьте раскрошенный сыр и масло. Перемешайте."], "style": "vegetables"}]);
-recipes.push(...extraRecipes, ...batchRecipes2, ...batchRecipes3, ...batchRecipes4, ...batchRecipes5, ...batchRecipes6, ...snackRecipes);
+recipes.push(...extraRecipes, ...batchRecipes2, ...batchRecipes3, ...batchRecipes4, ...batchRecipes5, ...batchRecipes6, ...meatRecipes, ...snackRecipes);
 // breakfast -> breakfast dishes, snack1/snack2 -> snacks, lunch/dinner -> main dishes.
 export const mealType=meal=>meal==='breakfast'?'breakfast':meal==='snack1'||meal==='snack2'?'snack':'main';
 export const mealOrder=['breakfast','snack1','lunch','snack2','dinner'];

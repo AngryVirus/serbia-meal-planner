@@ -80,7 +80,9 @@ import { readFileSync } from 'node:fs';
 
 test('shopping list code round-trips and fits a /start parameter', () => {
   const code = encodeShopList([{ key: 'potato', need: 800 }, { key: 'egg', need: 10 }, { key: 'milk', need: 1500 }, { key: 'salt', need: 16 }]);
-  assert.match(code, /^L[A-Za-z0-9_-]+$/);
+  assert.match(code, /^N[A-Za-z0-9_-]+$/);
+  assert.deepEqual(decodeShopList(encodeShopList([{ key: 'potato', need: 6200 }, { key: 'tuna', need: 320 }])).map(i => i.amount), ['6,5 кг', '300 г']);
+  assert.deepEqual(decodeShopList('LcIwK').map(i => i.amount), ['800 г', '10 шт.']);
   assert.deepEqual(decodeShopList(code).map(i => `${i.name} ${i.amount}`), ['Картофель 800 г', 'Яйца 10 шт.', 'Молоко 1,5 л', 'Соль немного']);
   const all = encodeShopList(SHOP_ITEMS.map(([key]) => ({ key, need: 99999 })));
   assert(all.length <= 64);

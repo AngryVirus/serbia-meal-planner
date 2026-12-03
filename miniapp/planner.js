@@ -85,11 +85,11 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  const taste=r=>(p.likes.includes(r.id)?-30000:0)+(p.dislikes.includes(r.id)?3e7:0)+mainKeys(r).reduce((s,k)=>s+(likedKeys.has(k)?-8000:0)+(dislikedKeys.has(k)?8000:0),0);
  // Balanced, not merely cheapest: spend toward the budget, keep protein in main
  // meals, sensible portions and different main products from meal to meal.
- const budget=p.budget*100,slots=p.days*p.meals.length,protein=['chicken','egg','cheese','beans','lentils','sausage'];
+ const meats=['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna'],budget=p.budget*100,slots=p.days*p.meals.length,protein=['chicken','egg','cheese','beans','lentils','sausage','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna'];
  const quality=(r,meal,plan,d)=>{let q=0;const k=recipeKcal(r),main=mealType(meal)==='main',keys=mainKeys(r);
   if(mealType(meal)==='snack')return Math.max(0,120-k,k-350)*40+(plan.some(s=>s.day===d&&s.recipe===r.id)?50000:0);
   if(main&&!protein.some(x=>r.items[x]))q+=15000;
-  if(main&&p.diet==='any'&&r.items.chicken)q-=6000;
+  if(main&&p.diet==='any'&&meats.some(x=>r.items[x]))q-=6000;
   if(!main&&(r.items.egg||r.items.cheese||r.items.yogurt||r.items.milk))q-=2500;
   // Usual split for adults: breakfast ~25 %, lunch ~35-40 % (the main meal of the
   // day in Serbia), dinner ~25-30 % and lighter. About 2 000 kcal a day.

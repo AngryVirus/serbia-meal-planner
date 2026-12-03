@@ -2,14 +2,14 @@ import {ingredients} from './recipes.js';
 
 export const pantryCategories = [
   {id:'grains',name:'Крупы и хлеб',keys:['oats','rice','pasta','bread','lentils','flour','buckwheat','beans']},
-  {id:'vegetables',name:'Овощи и грибы',keys:['potato','carrot','onion','tomato','pepper','cabbage','mushroom','cucumber','zucchini','spinach']},
+  {id:'vegetables',name:'Овощи и грибы',keys:['potato','carrot','onion','tomato','pepper','cabbage','sauerkraut','mushroom','cucumber','zucchini','spinach']},
   {id:'fruit',name:'Фрукты',keys:['apple','banana']},
   {id:'dairy',name:'Молочные продукты',keys:['milk','yogurt','cheese','butter','sourCream']},
-  {id:'protein',name:'Мясо и яйца',keys:['chicken','egg','sausage']},
+  {id:'protein',name:'Мясо, рыба и яйца',keys:['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna','egg','sausage']},
   {id:'basics',name:'Для готовки',keys:['oil','salt']},
 ];
 
-const aliases={flour:'мука пшеничная brasno psenicno',buckwheat:'гречка гречневая heljda',beans:'фасоль пасуљ pasulj',zucchini:'кабачок кабачки tikvice tikvica',spinach:'шпинат spanac',sourCream:'сметана kisela pavlaka',sausage:'колбаса колбаска салями salama kobasica',cucumber:'огурцы огурчик krastavci',butter:'масло сливочное maslac puter',oats:'овсянка хлопья овес',rice:'рисовая крупа',pasta:'паста макарошки',bread:'батон булка',lentils:'чечевичный',potato:'картошка',carrot:'морковка',onion:'лук',tomato:'томат томаты',pepper:'болгарский перец паприка',cabbage:'капустка',apple:'яблоко',banana:'банан',mushroom:'грибы гриб pečurke gljive',chicken:'курица курятина грудка',egg:'яйцо',milk:'молочка',yogurt:'йогурт',cheese:'сыр фета брынза',oil:'масло',salt:'соль'};
+const aliases={mince:'фарш мясной mleveno meso',pork:'свинина svinjetina svinjsko meso',beef:'говядина junetina juneće meso',cevapi:'чевапи чевапчичи ćevapi cevapi',pljeskavica:'плескавица pljeskavica котлета бургер',grillSausage:'колбаски гриль kobasica roštilj',bacon:'грудинка бекон сало slanina',fish:'рыба хек минтай oslić oslic',tuna:'тунец tunjevina',sauerkraut:'квашеная капуста kiseli kupus',flour:'мука пшеничная brasno psenicno',buckwheat:'гречка гречневая heljda',beans:'фасоль пасуљ pasulj',zucchini:'кабачок кабачки tikvice tikvica',spinach:'шпинат spanac',sourCream:'сметана kisela pavlaka',sausage:'колбаса колбаска салями salama kobasica',cucumber:'огурцы огурчик krastavci',butter:'масло сливочное maslac puter',oats:'овсянка хлопья овес',rice:'рисовая крупа',pasta:'паста макарошки',bread:'батон булка',lentils:'чечевичный',potato:'картошка',carrot:'морковка',onion:'лук',tomato:'томат томаты',pepper:'болгарский перец паприка',cabbage:'капустка',apple:'яблоко',banana:'банан',mushroom:'грибы гриб pečurke gljive',chicken:'курица курятина грудка',egg:'яйцо',milk:'молочка',yogurt:'йогурт',cheese:'сыр фета брынза',oil:'масло',salt:'соль'};
 const serbianCyr=Object.fromEntries([...'абвгдђежзијклљмнњопрстћуфхцчџш'].map((c,i)=>[c,['a','b','v','g','d','dj','e','z','z','i','j','k','l','lj','m','n','nj','o','p','r','s','t','c','u','f','h','c','c','dz','s'][i]]));
 const searchNorm=text=>String(text).toLowerCase().replace(/ё/g,'е').replace(/đ/g,'dj').normalize('NFD').replace(/\p{M}/gu,'').trim();
 const translit=text=>searchNorm(text).replace(/[абвгдђежзијклљмнњопрстћуфхцчџш]/g,c=>serbianCyr[c]);
@@ -49,6 +49,10 @@ export function pantryLabel(key,total,stored) {
 export function productArt(key) {
   const shapes={
     nuts:'<path d="M18 26q-15 12 2 28 6 22 23 11 18-7 9-24 1-25-19-23Z" fill="#b88b59"/><path d="M27 24q-12 7-4 19-6 13 8 18m7-38q12 8 5 18 10 12-2 19M31 20l4 44" stroke="#7f5b3a" stroke-width="3" fill="none"/><ellipse cx="59" cy="49" rx="12" ry="19" transform="rotate(22 59 49)" fill="#dfba7c"/><path d="m55 62 9-25" stroke="#b48b50" stroke-width="2"/>',
+    meat:'<path d="M14 44q-2-19 22-23 26-4 32 14 4 17-22 22-28 6-32-13Z" fill="#b5584d"/><path d="M22 42q8-12 26-11m-22 18q14-6 30-3" stroke="#e8a597" stroke-width="3" fill="none"/>',
+    patty:'<ellipse cx="40" cy="42" rx="27" ry="19" fill="#8e5136"/><ellipse cx="40" cy="39" rx="24" ry="15" fill="#a9643f"/><path d="M24 36h8m6 6h10m-20 4h6m14-10h8" stroke="#6f3c27" stroke-width="3" stroke-linecap="round"/>',
+    bacon:'<path d="M12 30q14-10 28 0t28 0v18q-14 10-28 0t-28 0Z" fill="#c96f66"/><path d="M12 36q14-10 28 0t28 0m-56 6q14-10 28 0t28 0" stroke="#f6d6cc" stroke-width="3" fill="none"/>',
+    can:'<rect x="18" y="26" width="44" height="30" rx="6" fill="#9fb3c2"/><rect x="18" y="34" width="44" height="14" fill="#3f79a6"/><ellipse cx="40" cy="27" rx="22" ry="5" fill="#c9d6df"/>',
     fish:'<path d="m18 40-11-14v28Z" fill="#7199aa"/><path d="M16 40Q40 8 71 40 40 72 16 40" fill="#9ab6be"/><path d="M49 25q-9 15 0 30M33 21l8-9 10 10m-18 37 8 9 10-10" fill="#62869b"/><circle cx="60" cy="36" r="3" fill="#233f52"/><path d="m25 37 8 6m1-13 8 6m-7 11 8 5" stroke="#d6e3dd" stroke-width="2"/>',
     soy:'<path d="M14 58Q15 20 64 15 72 51 27 65Z" fill="#729057"/><path d="M20 56Q28 29 62 23" stroke="#c5d7a1" stroke-width="3" fill="none"/><g fill="#d5ddb0" stroke="#a9ba7b" stroke-width="1.5"><ellipse cx="29" cy="49" rx="9" ry="10"/><ellipse cx="44" cy="37" rx="9" ry="10"/><ellipse cx="58" cy="27" rx="8" ry="9"/></g>',
 
@@ -101,5 +105,5 @@ export function productArt(key) {
     salt:'<path d="M33 45h14m-14 4h14m-14 4h9" stroke="#a6b5c0" stroke-width="1.4"/>'
   };
   const tint=['milk','yogurt','salt'].includes(key)?'#edf3fa':['carrot','tomato','pepper','apple'].includes(key)?'#fcf0e8':['cabbage','oil','banana'].includes(key)?'#f0f4e7':'#f6f0e5';
-  return `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="37" fill="${tint}"/><ellipse cx="40" cy="69" rx="25" ry="4" fill="#202b43" opacity=".08"/><g stroke="#695d4c" stroke-opacity=".35" stroke-width=".8" stroke-linejoin="round">${shapes[key]||shapes.rice}</g>${accents[key]||''}</svg>`;
+  return `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="37" fill="${tint}"/><ellipse cx="40" cy="69" rx="25" ry="4" fill="#202b43" opacity=".08"/><g stroke="#695d4c" stroke-opacity=".35" stroke-width=".8" stroke-linejoin="round">${shapes[key]||shapes[{mince:'meat',pork:'meat',beef:'meat',pljeskavica:'patty',cevapi:'sausage',grillSausage:'sausage',bacon:'bacon',tuna:'can',sauerkraut:'cabbage'}[key]]||shapes.rice}</g>${accents[key]||''}</svg>`;
 }

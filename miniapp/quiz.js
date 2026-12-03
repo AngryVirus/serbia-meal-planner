@@ -4,7 +4,7 @@ import {ingredients,cookingMethods} from './recipes.js';
 import {productArt} from './pantry.js';
 export const quizSteps=['Магазины','Семья','Приёмы пищи','Питание','Вкусы','Ограничения','Бюджет','Кухня','Запасы'];
 export const TASTE_STEP=4;
-export const productEmoji={flour:'🌾',buckwheat:'🥣',beans:'🫘',zucchini:'🥒',spinach:'🍃',sourCream:'🍶',sausage:'🌭',cucumber:'🥒',butter:'🧈',oats:'🥣',rice:'🍚',pasta:'🍝',bread:'🍞',lentils:'🫘',potato:'🥔',carrot:'🥕',onion:'🧅',tomato:'🍅',pepper:'🫑',cabbage:'🥬',apple:'🍎',banana:'🍌',mushroom:'🍄',chicken:'🍗',egg:'🥚',milk:'🥛',yogurt:'🥛',cheese:'🧀',oil:'🫒',salt:'🧂'};
+export const productEmoji={mince:'🥩',pork:'🐖',beef:'🐄',cevapi:'🍢',pljeskavica:'🍔',grillSausage:'🌭',bacon:'🥓',fish:'🐟',tuna:'🥫',sauerkraut:'🥬',flour:'🌾',buckwheat:'🥣',beans:'🫘',zucchini:'🥒',spinach:'🍃',sourCream:'🍶',sausage:'🌭',cucumber:'🥒',butter:'🧈',oats:'🥣',rice:'🍚',pasta:'🍝',bread:'🍞',lentils:'🫘',potato:'🥔',carrot:'🥕',onion:'🧅',tomato:'🍅',pepper:'🫑',cabbage:'🥬',apple:'🍎',banana:'🍌',mushroom:'🍄',chicken:'🍗',egg:'🥚',milk:'🥛',yogurt:'🥛',cheese:'🧀',oil:'🫒',salt:'🧂'};
 export const LAST_STEP=quizSteps.length-1;
 export const restoreStep=value=>Number.isInteger(value)&&value>=0&&value<quizSteps.length?value:0;
 export function quizScreen(step,p,{icon,choice,counter,money,currentPrice,catalog,coverageSummary}){

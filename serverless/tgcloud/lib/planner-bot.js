@@ -61,7 +61,7 @@ export async function handlePlannerUpdate(update, { db, api }) {
   if (cb) {
     try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
   }
-  const start = !cb && typeof msg.text === 'string' ? msg.text.match(/^\/start (L[A-Za-z0-9_-]+)$/) : null;
+  const start = !cb && typeof msg.text === 'string' ? msg.text.match(/^\/start ([LN][A-Za-z0-9_-]+)$/) : null;
   if (start) {
     const items = decodeShopList(start[1]);
     if (items?.length) {
