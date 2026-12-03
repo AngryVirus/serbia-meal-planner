@@ -1,5 +1,6 @@
 import {stores} from './stores.js';
 import {ingredients,recipes,recipeById,defaults,cookingMethods} from './recipes.js';
+import {recipeKcal} from './nutrition.js';
 export const money=cents=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(cents/100)+' RSD';
 export function day(now=new Date()) {return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Belgrade',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function currentPrice(o,today=day()) {
@@ -80,10 +81,23 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  const mainKeys=r=>Object.entries(r.items).filter(([k])=>!['salt','oil','onion'].includes(k)).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>e[0]);
  const likedKeys=new Set(p.likes.flatMap(id=>mainKeys(recipeById[id]))),dislikedKeys=new Set(p.dislikes.flatMap(id=>mainKeys(recipeById[id])).filter(k=>!likedKeys.has(k)));
  const taste=r=>(p.likes.includes(r.id)?-30000:0)+(p.dislikes.includes(r.id)?3e7:0)+mainKeys(r).reduce((s,k)=>s+(likedKeys.has(k)?-8000:0)+(dislikedKeys.has(k)?8000:0),0);
+ // Balanced, not merely cheapest: spend toward the budget, keep protein in main
+ // meals, sensible portions and different main products from meal to meal.
+ const budget=p.budget*100,slots=p.days*p.meals.length,protein=['chicken','egg','cheese','beans','lentils','sausage'];
+ const quality=(r,meal,plan,d)=>{let q=0;const k=recipeKcal(r),main=meal!=='breakfast',keys=mainKeys(r);
+  if(main&&!protein.some(x=>r.items[x]))q+=15000;
+  if(main&&p.diet==='any'&&r.items.chicken)q-=6000;
+  if(!main&&(r.items.egg||r.items.cheese||r.items.yogurt||r.items.milk))q-=2500;
+  const [lo,hi]=main?[500,850]:[350,600];q+=Math.max(0,lo-k,k-hi)*30;
+  const today=plan.filter(s=>s.day===d).flatMap(s=>mainKeys(recipeById[s.recipe]));q+=keys.filter(x=>today.includes(x)).length*9000;
+  const prev=plan.find(s=>s.day===d-1&&s.meal===meal);if(prev&&mainKeys(recipeById[prev.recipe]).some(x=>keys.includes(x)))q+=6000;
+  return q;};
  let best=null;
  for(let attempt=0;attempt<6;attempt++){
   let plan=[],uses={},totals={};
+  let qualitySum=0;
   for(let d=0;d<p.days;d++)for(const meal of p.meals){
+   const pace=budget*0.85*(plan.length+1)/slots;
    const candidates=pool.filter(r=>r.meal===(meal==='breakfast'?'breakfast':'main'));
    let choice=null;
    for(const r of candidates){
@@ -92,13 +106,14 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
     const hash=[...r.id].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,(seed+1)*17+attempt*239+d*97+meal.length);
     const repeat=(uses[r.id]||0)*(attempt<3?25000:9000);
     const sameDay=plan.some(s=>s.day===d&&s.recipe===r.id)?80000:0;
-    const score=quote.missing*1e8+quote.total+repeat+sameDay+taste(r)+(hash%13000);
-    if(!choice||score<choice.score)choice={r,next,score};
+    const qual=quality(r,meal,plan,d);
+    const score=quote.missing*1e8+Math.max(0,quote.total-pace)*3+quote.total*0.15+repeat+sameDay+taste(r)+qual+(hash%13000);
+    if(!choice||score<choice.score)choice={r,next,score,qual};
    }
-   totals=choice.next;uses[choice.r.id]=(uses[choice.r.id]||0)+1;plan.push({day:d,meal,recipe:choice.r.id});
+   totals=choice.next;qualitySum+=choice.qual;uses[choice.r.id]=(uses[choice.r.id]||0)+1;plan.push({day:d,meal,recipe:choice.r.id});
   }
   const quote=pricer(demands(plan,p));const repeat=Object.values(uses).reduce((s,n)=>s+Math.max(0,n-2),0);
-  const score=quote.missing*1e9+Math.max(0,quote.total-p.budget*100)*100+repeat*20000+quote.total;
+  const score=quote.missing*1e9+Math.max(0,quote.total-budget)*100+repeat*20000+Math.abs(quote.total-budget*0.85)*0.2+qualitySum;
   if(!best||score<best.score)best={plan,score};
  }
  return best.plan;
