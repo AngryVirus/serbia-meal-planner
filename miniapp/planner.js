@@ -88,17 +88,26 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   if(main&&!protein.some(x=>r.items[x]))q+=15000;
   if(main&&p.diet==='any'&&r.items.chicken)q-=6000;
   if(!main&&(r.items.egg||r.items.cheese||r.items.yogurt||r.items.milk))q-=2500;
-  const [lo,hi]=main?[500,850]:[350,600];q+=Math.max(0,lo-k,k-hi)*30;
+  // A normal day for an adult is about 2 000 kcal: ~500 breakfast, ~750 lunch, ~650 dinner.
+  const [lo,hi]=main?[550,900]:[400,650];q+=Math.max(0,lo-k,k-hi)*40;
+  const kind=dishKind(r);
+  if(main&&kind==='salad')q+=25000;
+  if(main&&kind==='soup'&&meal==='dinner')q+=8000;
+  if(kind!=='dish'&&plan.some(s=>s.day===d&&dishKind(recipeById[s.recipe])===kind))q+=30000;
   const today=plan.filter(s=>s.day===d).flatMap(s=>mainKeys(recipeById[s.recipe]));q+=keys.filter(x=>today.includes(x)).length*9000;
   const prev=plan.find(s=>s.day===d-1&&s.meal===meal);if(prev&&mainKeys(recipeById[prev.recipe]).some(x=>keys.includes(x)))q+=6000;
   return q;};
+ // Light dishes (a 90 kcal salad, a thin soup) are not a meal on their own: leave
+ // them out while enough fuller dishes remain for the chosen diet and exclusions.
+ const filling={};
+ for(const [type,floors] of [['breakfast',[330,250,0]],['main',[450,350,0]]]){const all=pool.filter(r=>r.meal===type);for(const f of floors){filling[type]=all.filter(r=>recipeKcal(r)>=f);if(filling[type].length>=Math.min(all.length,p.days*2))break;}}
  let best=null;
  for(let attempt=0;attempt<6;attempt++){
   let plan=[],uses={},totals={};
   let qualitySum=0;
   for(let d=0;d<p.days;d++)for(const meal of p.meals){
    const pace=budget*0.85*(plan.length+1)/slots;
-   const candidates=pool.filter(r=>r.meal===(meal==='breakfast'?'breakfast':'main'));
+   const candidates=filling[meal==='breakfast'?'breakfast':'main'];
    let choice=null;
    for(const r of candidates){
     const next={...totals};for(const [k,v] of Object.entries(r.items))next[k]=(next[k]||0)+Math.ceil(v*portions(p));
@@ -118,6 +127,8 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  }
  return best.plan;
 }
+// Kind of dish, so one day does not become three salads or three sandwiches.
+export function dishKind(r){const n=r.name.toLowerCase();return /салат/.test(n)?'salad':/бутерброд|тост|сэндвич|^хлеб|гренк|лепёшк|пицц/.test(n)||r.items.bread>=80?'bread':/суп|борщ|щи\b|бульон/.test(n)?'soup':'dish';}
 export function replacement(plan,index,profile,catalog,today=day()){
  const p=normalizeProfile(profile),slot=plan[index];if(!slot)return null;
  const candidates=recipes.filter(r=>r.id!==slot.recipe&&r.meal===(slot.meal==='breakfast'?'breakfast':'main')&&allowed(r,p));
