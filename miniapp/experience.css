@@ -138,3 +138,5 @@ body[data-route=setup] #main{padding-bottom:var(--quiz-bottom)}body[data-route=r
 .meal-side{display:block;width:100%;text-align:left;border:1px dashed var(--border);background:#fffaf3;border-radius:12px;padding:8px 10px;margin-top:8px;font-size:.75rem;line-height:1.45;color:var(--ink)}.meal-side span{color:var(--primary);font-weight:600}
 .brand-mark{overflow:hidden;transform:none;background:#226299}.brand-mark img{width:100%;height:100%;display:block;object-fit:cover}.brand>span:last-child{font-weight:800;color:var(--primary);letter-spacing:-.03em}.brand small{font-weight:500;letter-spacing:0;color:var(--muted)}
 .wordmark{font-family:Manrope,sans-serif;font-weight:800;font-size:1.2rem;letter-spacing:-.035em;line-height:1.1;white-space:nowrap}.wordmark b{color:var(--primary);font-weight:800}.wordmark em{font-style:normal;color:#e07a4f;font-weight:800}.wordmark small{display:block;margin-top:4px;font-family:inherit;font-size:.72rem;font-weight:500;letter-spacing:0;color:var(--muted)}
+.wordmark img{display:block;height:32px;width:auto;max-width:100%}.wordmark small{margin-top:5px}
+@media(max-width:380px){.wordmark img{height:27px}}
