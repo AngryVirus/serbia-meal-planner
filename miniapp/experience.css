@@ -135,3 +135,4 @@ body[data-route=setup] #main{padding-bottom:var(--quiz-bottom)}body[data-route=r
 .taste-actions{margin-top:-40px}
 .share-toolbar{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:12px}.share-toolbar button{min-height:48px;font-size:.875rem;border-radius:16px}
 .day-kcal{font-size:.8125rem;color:var(--muted);margin:0 4px 12px}
+.meal-side{display:block;width:100%;text-align:left;border:1px dashed var(--border);background:#fffaf3;border-radius:12px;padding:8px 10px;margin-top:8px;font-size:.75rem;line-height:1.45;color:var(--ink)}.meal-side span{color:var(--primary);font-weight:600}

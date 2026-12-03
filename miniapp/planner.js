@@ -1,5 +1,6 @@
 import {stores} from './stores.js';
-import {ingredients,recipes,recipeById,defaults,cookingMethods} from './recipes.js';
+import {ingredients,recipes,recipeById,defaults,cookingMethods,dishKind} from './recipes.js';
+export {dishKind};
 import {recipeKcal} from './nutrition.js';
 export const money=cents=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(cents/100)+' RSD';
 export function day(now=new Date()) {return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Belgrade',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
@@ -32,7 +33,7 @@ export function allowed(r,p){
 export const portions=p=>p.adults+p.children*0.65;
 export function demands(plan,p){
  const totals={};
- for(const slot of plan){const r=recipeById[slot.recipe];if(!r)continue;for(const [k,v] of Object.entries(r.items))totals[k]=(totals[k]||0)+Math.ceil(v*portions(p));}
+ for(const slot of plan)for(const id of [slot.recipe,slot.side]){const r=recipeById[id];if(!r)continue;for(const [k,v] of Object.entries(r.items))totals[k]=(totals[k]||0)+Math.ceil(v*portions(p));}
  return Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,Math.ceil(v)]));
 }
 export function createPricer(catalog,p,today=day()){
@@ -88,19 +89,21 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   if(main&&!protein.some(x=>r.items[x]))q+=15000;
   if(main&&p.diet==='any'&&r.items.chicken)q-=6000;
   if(!main&&(r.items.egg||r.items.cheese||r.items.yogurt||r.items.milk))q-=2500;
-  // A normal day for an adult is about 2 000 kcal: ~500 breakfast, ~750 lunch, ~650 dinner.
-  const [lo,hi]=main?[550,900]:[400,650];q+=Math.max(0,lo-k,k-hi)*40;
+  // Usual split for adults: breakfast ~25 %, lunch ~35-40 % (the main meal of the
+  // day in Serbia), dinner ~25-30 % and lighter. About 2 000 kcal a day.
+  const [lo,hi]=meal==='breakfast'?[400,650]:meal==='lunch'?[550,900]:[450,700];q+=Math.max(0,lo-k,k-hi)*40;
   const kind=dishKind(r);
   if(main&&kind==='salad')q+=25000;
   if(main&&kind==='soup'&&meal==='dinner')q+=8000;
-  if(kind!=='dish'&&plan.some(s=>s.day===d&&dishKind(recipeById[s.recipe])===kind))q+=30000;
+  if(kind!=='dish'&&plan.some(s=>s.day===d&&[s.recipe,s.side].some(id=>id&&dishKind(recipeById[id])===kind)))q+=30000;
   const today=plan.filter(s=>s.day===d).flatMap(s=>mainKeys(recipeById[s.recipe]));q+=keys.filter(x=>today.includes(x)).length*9000;
   const prev=plan.find(s=>s.day===d-1&&s.meal===meal);if(prev&&mainKeys(recipeById[prev.recipe]).some(x=>keys.includes(x)))q+=6000;
   return q;};
  // Light dishes (a 90 kcal salad, a thin soup) are not a meal on their own: leave
  // them out while enough fuller dishes remain for the chosen diet and exclusions.
  const filling={};
- for(const [type,floors] of [['breakfast',[330,250,0]],['main',[450,350,0]]]){const all=pool.filter(r=>r.meal===type);for(const f of floors){filling[type]=all.filter(r=>recipeKcal(r)>=f);if(filling[type].length>=Math.min(all.length,p.days*2))break;}}
+ for(const [type,floors] of [['breakfast',[330,250,0]],['main',[450,350,0]]]){const all=pool.filter(r=>r.meal===type&&!r.side);for(const f of floors){filling[type]=all.filter(r=>recipeKcal(r)>=f);if(filling[type].length>=Math.min(all.length,p.days*2))break;}}
+ const sides={breakfast:pool.filter(r=>r.meal==='breakfast'&&r.side),main:pool.filter(r=>r.meal==='main'&&r.side)};
  let best=null;
  for(let attempt=0;attempt<6;attempt++){
   let plan=[],uses={},totals={};
@@ -117,9 +120,28 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
     const sameDay=plan.some(s=>s.day===d&&s.recipe===r.id)?80000:0;
     const qual=quality(r,meal,plan,d);
     const score=quote.missing*1e8+Math.max(0,quote.total-pace)*3+quote.total*0.15+repeat+sameDay+taste(r)+qual+(hash%13000);
-    if(!choice||score<choice.score)choice={r,next,score,qual};
+    if(!choice||score<choice.score)choice={r,next,score,qual,missing:quote.missing};
    }
-   totals=choice.next;qualitySum+=choice.qual;uses[choice.r.id]=(uses[choice.r.id]||0)+1;plan.push({day:d,meal,recipe:choice.r.id});
+   totals=choice.next;qualitySum+=choice.qual;uses[choice.r.id]=(uses[choice.r.id]||0)+1;
+   const slot={day:d,meal,recipe:choice.r.id};
+   // An extra next to the main dish: soup at lunch, salad at dinner, a small
+   // sandwich with a light breakfast. Skipped when the budget is already tight.
+   const mainKind=dishKind(choice.r),dayKcal=plan.filter(s=>s.day===d).reduce((n,s)=>n+recipeKcal(recipeById[s.recipe])+(s.side?recipeKcal(recipeById[s.side]):0),0)+recipeKcal(choice.r),
+    wanted=dayKcal>=1950?[]:meal==='breakfast'?(recipeKcal(choice.r)<400&&mainKind!=='bread'?['bread']:[]):(meal==='lunch'?['soup','salad']:dayKcal<1800?['salad']:[]).filter(k=>k!==mainKind);
+   let side=null;
+   for(const kind of wanted){
+    for(const r of sides[meal==='breakfast'?'breakfast':'main']){
+     if(dishKind(r)!==kind||plan.some(s=>s.day===d&&s.side===r.id))continue;
+     const next={...totals};for(const [k,v] of Object.entries(r.items))next[k]=(next[k]||0)+Math.ceil(v*portions(p));
+     const quote=pricer(next);if(quote.missing>choice.missing)continue;
+     const hash=[...r.id].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,(seed+1)*29+attempt*131+d*71);
+     const score=quote.total*0.15+Math.max(0,quote.total-pace)*3+(uses[r.id]||0)*25000+taste(r)+(hash%9000);
+     if(!side||score<side.score)side={r,next,score,total:quote.total};
+    }
+    if(side)break;
+   }
+   if(side&&side.total<=Math.min(budget*0.92,budget*(plan.length+2)/slots)){totals=side.next;uses[side.r.id]=(uses[side.r.id]||0)+1;slot.side=side.r.id;}
+   plan.push(slot);
   }
   const quote=pricer(demands(plan,p));const repeat=Object.values(uses).reduce((s,n)=>s+Math.max(0,n-2),0);
   const score=quote.missing*1e9+Math.max(0,quote.total-budget)*100+repeat*20000+Math.abs(quote.total-budget*0.85)*0.2+qualitySum;
@@ -127,8 +149,6 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  }
  return best.plan;
 }
-// Kind of dish, so one day does not become three salads or three sandwiches.
-export function dishKind(r){const n=r.name.toLowerCase();return /салат/.test(n)?'salad':/бутерброд|тост|сэндвич|^хлеб|гренк|лепёшк|пицц/.test(n)||r.items.bread>=80?'bread':/суп|борщ|щи\b|бульон/.test(n)?'soup':'dish';}
 export function replacement(plan,index,profile,catalog,today=day()){
  const p=normalizeProfile(profile),slot=plan[index];if(!slot)return null;
  const candidates=recipes.filter(r=>r.id!==slot.recipe&&r.meal===(slot.meal==='breakfast'?'breakfast':'main')&&allowed(r,p));

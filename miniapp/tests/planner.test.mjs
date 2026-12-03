@@ -141,3 +141,14 @@ test('bread and ready-to-eat sausage produce sandwiches with quantity-aware pant
  assert.ok(!pantryMatches({...p,allergens:['soy']}).some(x=>x.recipe.items.sausage));
  assert.ok(!pantryMatches({...p,diet:'vegetarian'}).some(x=>x.recipe.items.sausage));
 });
+
+test('a day adds up to a normal adult intake, with salads and light soups only as extras',async()=>{
+ const {recipeKcal}=await import('../nutrition.js');const {dishKind}=await import('../planner.js');
+ const p={...defaults,budget:6000,adults:2},plan=generatePlan(p,catalog,0,today);
+ for(let d=0;d<p.days;d++){const k=plan.filter(s=>s.day===d).reduce((n,s)=>n+recipeKcal(recipeById[s.recipe])+(s.side?recipeKcal(recipeById[s.side]):0),0);assert(k>=1600&&k<=2500,`day ${d+1}: ${k} kcal`);}
+ assert(plan.every(s=>!recipeById[s.recipe].side),'a light salad or soup is never the whole meal');
+ assert(plan.filter(s=>s.meal!=='breakfast').every(s=>dishKind(recipeById[s.recipe])!=='salad'));
+ assert(plan.some(s=>s.meal==='lunch'&&s.side&&dishKind(recipeById[s.side])==='soup'),'lunch comes with soup');
+ const sides=plan.filter(s=>s.side).map(s=>s.side);assert(sides.every(id=>recipeById[id].side));
+ const q=pricePlan(plan,p,catalog,today),without=pricePlan(plan.map(({side,...s})=>s),p,catalog,today);assert(q.total>without.total,'extras are in the shopping list');
+});
