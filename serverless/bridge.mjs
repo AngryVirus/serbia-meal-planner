@@ -18,6 +18,11 @@ try{
   const names=['lib/domain','lib/product-names','lib/moderation-state','lib/ads','lib/basket','lib/store','lib/ingest','lib/notifications','lib/health','lib/backup','lib/manage','lib/image-codec','endpoints/manage'];
   const selected=Object.fromEntries(names.map(name=>[name,sources[name]]));
   result=(await client.runFunction(token,'endpoints/manage',selected,input.args,{ownerRun:true})).result;
+ }else if(input.command==='remind'){
+  // Weekly reminder job: sent as an owner run, never deployed as a public endpoint.
+  const job=readFileSync(new URL('./jobs/remind.js',import.meta.url),'utf8');
+  const selected={'lib/links':sources['lib/links'],'lib/reminders':sources['lib/reminders'],'endpoints/remind':job};
+  result=(await client.runFunction(token,'endpoints/remind',selected,{},{ownerRun:true})).result;
  }else if(input.command==='moderation'){
   const names=['lib/domain','lib/store','lib/moderation-state','lib/moderation-notices','lib/image-codec','lib/image-fonts','lib/image-header','lib/image-renderer','endpoints/moderation'];
   const selected=Object.fromEntries(names.map(name=>[name,sources[name]]));

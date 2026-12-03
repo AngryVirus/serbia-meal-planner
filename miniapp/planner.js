@@ -197,3 +197,24 @@ export function unitPrices(catalog,storeIds=null,today=day()){
  return Object.fromEntries(Object.entries(all).map(([k,list])=>{list.sort((a,b)=>a-b);return [k,list[Math.floor((list.length-1)/4)]];}));
 }
 export function portionCost(r,units){let s=0;for(const [k,n] of Object.entries(r.items)){if(units[k]===undefined){if(k==='salt')continue;return null;}s+=units[k]*n;}return Math.round(s);}
+// Every possible swap for one slot with its effect on the shopping bill.
+export function replacementOptions(plan,index,profile,catalog,today=day()){
+ const p=normalizeProfile(profile),slot=plan[index];if(!slot)return [];
+ const pricer=createPricer(catalog,p,today),base=pricer(demands(plan,p));
+ return recipes.filter(r=>r.id!==slot.recipe&&r.meal===mealType(slot.meal)&&allowed(r,p)).map(r=>{
+  const q=pricer(demands(plan.map((s,i)=>i===index?{...s,recipe:r.id}:s),p));
+  return {id:r.id,delta:q.total-base.total,missing:q.missing>base.missing,used:plan.some(s=>s.recipe===r.id||s.side===r.id)};
+ });
+}
+// One-tap swap: a dish of about the same price and size that is not already in
+// the menu; favourites first. `skip` holds dishes already shown for this slot.
+export function quickReplacement(options,currentId,{skip=new Set(),favorites=new Set()}={}){
+ const current=recipeById[currentId]||{items:{}},kcal=recipeKcal(current),main=current.meal==='main';
+ const proteins=['chicken','egg','cheese','beans','lentils','sausage','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna','chickpeas'];
+ // Someone who taps "another dish" wants something different: each main product
+ // already seen in this slot counts against a dish.
+ const keys=r=>Object.entries(r.items).filter(([k])=>!['salt','oil','onion'].includes(k)).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>e[0]);
+ const seen={};for(const id of [currentId,...skip])for(const k of keys(recipeById[id]||{items:{}}))seen[k]=(seen[k]||0)+1;
+ const score=o=>Math.abs(o.delta)+(o.delta>0?o.delta:0)+(o.used?60000:0)+Math.abs(recipeKcal(recipeById[o.id])-kcal)*30-(favorites.has(o.id)?25000:0)+keys(recipeById[o.id]).reduce((n,k)=>n+(seen[k]||0)*12000,0)+(main&&dishKind(recipeById[o.id])==='salad'?40000:0)+(main&&!proteins.some(k=>recipeById[o.id].items[k])?20000:0);
+ return options.filter(o=>!o.missing&&!skip.has(o.id)).sort((a,b)=>score(a)-score(b))[0]?.id||null;
+}

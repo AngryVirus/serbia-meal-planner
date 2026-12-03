@@ -140,3 +140,5 @@ body[data-route=setup] #main{padding-bottom:var(--quiz-bottom)}body[data-route=r
 .wordmark{font-family:Manrope,sans-serif;font-weight:800;font-size:1.2rem;letter-spacing:-.035em;line-height:1.1;white-space:nowrap}.wordmark b{color:var(--primary);font-weight:800}.wordmark em{font-style:normal;color:#e07a4f;font-weight:800}.wordmark small{display:block;margin-top:4px;font-family:inherit;font-size:.72rem;font-weight:500;letter-spacing:0;color:var(--muted)}
 .wordmark img{display:block;height:32px;width:auto;max-width:100%}.wordmark small{margin-top:5px}
 @media(max-width:380px){.wordmark img{height:27px}}
+.meal-swap{display:inline-flex;align-items:center;gap:5px}
+.meal-swap svg{width:17px;height:17px}

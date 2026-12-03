@@ -10,9 +10,13 @@ export const USER_DATA_TABLES = [
   'sd_rates',
   'sd_updates',
   'sd_locks',
+  'mp_reminders',
 ];
 
+import { ensureReminderTable } from './reminders.js';
+
 export async function wipeUserData(db) {
+  await ensureReminderTable(db);
   for (const table of USER_DATA_TABLES) {
     await db.run(`DELETE FROM ${table}`, {});
   }

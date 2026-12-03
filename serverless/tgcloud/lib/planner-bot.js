@@ -2,15 +2,19 @@
 // mini app. The owner can also wipe stored user data with an explicit command.
 import { wipeUserData } from './wipe-user-data.js';
 import { decodeShopList } from './shop-code.js';
+import { MEAL_PLANNER_URL } from './links.js';
+import { REMIND_ON, REMIND_OFF, setReminder, reminderActive, reminderButton, withReminderButton } from './reminders.js';
 
-export const MEAL_PLANNER_URL = 'https://angryvirus.github.io/serbia-meal-planner/';
+export { MEAL_PLANNER_URL };
 export const OWNER_ID = 340780041;
 export const WIPE_COMMAND = '/wipe_user_data CONFIRM';
 
 const TEXT = '<b>План питания на неделю</b>\n\nНажмите кнопку ниже: приложение составит меню из рецептов по ценам магазинов Сербии.';
 
-export function plannerKeyboard() {
-  return { inline_keyboard: [[{ text: '🍽 План питания на неделю', web_app: { url: MEAL_PLANNER_URL } }]] };
+export function plannerKeyboard(reminder = null) {
+  const rows = [[{ text: '🍽 План питания на неделю', web_app: { url: MEAL_PLANNER_URL } }]];
+  if (reminder !== null) rows.push([reminderButton(reminder)]);
+  return { inline_keyboard: rows };
 }
 
 const UNCHECKED = '☐ ', CHECKED = '✅ ';
@@ -20,11 +24,12 @@ function listText(done, total) {
   return `🛒 <b>Список покупок</b>\nНажимайте на продукт, когда положили его в корзину.\n\nКуплено: ${done} из ${total}${done === total ? ' — всё куплено! 🎉' : ''}`;
 }
 
-export function shoppingListMessage(items) {
+export function shoppingListMessage(items, reminder = null) {
   const buttons = items.map((item, i) => ({ text: `${UNCHECKED}${item.name} ${item.amount}`, callback_data: `t${i}` }));
   const rows = [];
   for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
   rows.push([{ text: '🍽 Открыть меню', web_app: { url: MEAL_PLANNER_URL } }]);
+  if (reminder !== null) rows.push([reminderButton(reminder)]);
   return { text: listText(0, items.length), parse_mode: 'HTML', reply_markup: { inline_keyboard: rows } };
 }
 
@@ -58,14 +63,24 @@ export async function handlePlannerUpdate(update, { db, api }) {
     if (next) await api.editMessageText({ chat_id: uid, message_id: cb.message.message_id, ...next });
     return;
   }
+  if (cb && (cb.data === REMIND_ON || cb.data === REMIND_OFF)) {
+    const on = cb.data === REMIND_ON;
+    await setReminder(db, uid, on);
+    try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: on ? 'Готово: напомню раз в неделю, когда обновятся цены.' : 'Напоминания выключены.' }); } catch {}
+    const markup = withReminderButton(cb.message?.reply_markup, on);
+    if (markup && api.editMessageReplyMarkup) { try { await api.editMessageReplyMarkup({ chat_id: uid, message_id: cb.message.message_id, reply_markup: markup }); } catch {} }
+    return;
+  }
   if (cb) {
     try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
   }
+  let reminder = null;
+  try { reminder = await reminderActive(db, uid); } catch {}
   const start = !cb && typeof msg.text === 'string' ? msg.text.match(/^\/start ([LN][A-Za-z0-9_-]+)$/) : null;
   if (start) {
     const items = decodeShopList(start[1]);
     if (items?.length) {
-      await api.sendMessage({ chat_id: uid, ...shoppingListMessage(items), link_preview_options: { is_disabled: true } });
+      await api.sendMessage({ chat_id: uid, ...shoppingListMessage(items, reminder), link_preview_options: { is_disabled: true } });
       return;
     }
   }
@@ -75,5 +90,5 @@ export async function handlePlannerUpdate(update, { db, api }) {
     await api.sendMessage({ chat_id: uid, text: `Данные пользователей очищены: ${tables.length} таблиц.`, link_preview_options: { is_disabled: true } });
     return;
   }
-  await api.sendMessage({ chat_id: uid, text: TEXT, parse_mode: 'HTML', reply_markup: plannerKeyboard(), link_preview_options: { is_disabled: true } });
+  await api.sendMessage({ chat_id: uid, text: TEXT, parse_mode: 'HTML', reply_markup: plannerKeyboard(reminder), link_preview_options: { is_disabled: true } });
 }

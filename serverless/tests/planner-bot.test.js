@@ -17,8 +17,15 @@ const privateCallback = (uid, data) => ({ callback_query: { id: 'cb1', from: { i
 
 function fakeDb() {
   const connection = new DatabaseSync(':memory:');
-  for (const t of [...USER_DATA_TABLES, 'sd_offers']) connection.exec(`CREATE TABLE ${t}(x INTEGER)`);
-  return { connection, async run(sql) { connection.prepare(sql).run(); return {}; }, count(t) { return connection.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n; } };
+  for (const t of [...USER_DATA_TABLES, 'sd_offers'].filter(t => t !== 'mp_reminders')) connection.exec(`CREATE TABLE ${t}(x INTEGER)`);
+  const bind = (params = {}) => Object.fromEntries(Object.entries(params).map(([k, v]) => [k.replace(/^:/, ''), v]));
+  return {
+    connection,
+    async run(sql, params) { connection.prepare(sql).run(bind(params)); return {}; },
+    async get(sql, params) { return connection.prepare(sql).get(bind(params)); },
+    async all(sql, params) { return connection.prepare(sql).all(bind(params)); },
+    count(t) { return connection.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n; },
+  };
 }
 
 test('any private message gets the meal planner web app button', async () => {
@@ -70,7 +77,7 @@ test('wipe leaves public price tables alone', async () => {
 });
 
 function connectionInsert(db) {
-  for (const t of USER_DATA_TABLES) db.connection.prepare(`INSERT INTO ${t} VALUES (1)`).run();
+  for (const t of USER_DATA_TABLES) if (t !== 'mp_reminders') db.connection.prepare(`INSERT INTO ${t} VALUES (1)`).run();
   db.connection.prepare('CREATE TABLE IF NOT EXISTS sd_offers(x INTEGER)').run();
   db.connection.prepare('INSERT INTO sd_offers VALUES (1)').run();
 }
@@ -111,7 +118,49 @@ test('/start with a list sends tick buttons, and a tap toggles one product', asy
   assert.equal(edit.message_id, 20);
   assert.equal(edit.reply_markup.inline_keyboard[0][1].text, '✅ Лук 400 г');
   assert.match(edit.text, /Куплено: 1 из 3/);
-  assert.equal(edit.reply_markup.inline_keyboard.at(-1)[0].web_app.url, MEAL_PLANNER_URL);
+  assert.equal(edit.reply_markup.inline_keyboard.at(-2)[0].web_app.url, MEAL_PLANNER_URL);
+  assert.equal(edit.reply_markup.inline_keyboard.at(-1)[0].callback_data, REMIND_ON);
   await handlePlannerUpdate(privateMessage(5, '/start L_'), { db: fakeDb(), api });
   assert.match(api.calls.at(-1)[1].text, /План питания/);
+});
+
+import { sendWeeklyReminders, reminderActive, REMIND_ON, REMIND_OFF, WEEK_GAP } from '../tgcloud/lib/reminders.js';
+
+test('reminder button turns weekly reminders on and off', async () => {
+  const api = fakeApi(), db = fakeDb();
+  api.editMessageReplyMarkup = async p => { api.calls.push(['editMessageReplyMarkup', p]); return true; };
+  await handlePlannerUpdate(privateMessage(5, '/start'), { db, api });
+  const keyboard = api.calls[0][1].reply_markup;
+  assert.equal(keyboard.inline_keyboard[1][0].callback_data, REMIND_ON);
+  const press = data => ({ callback_query: { id: 'c', from: { id: 5 }, data, message: { message_id: 30, chat: { id: 5, type: 'private' }, reply_markup: keyboard } } });
+  await handlePlannerUpdate(press(REMIND_ON), { db, api });
+  assert.equal(await reminderActive(db, 5), true);
+  const edit = api.calls.find(c => c[0] === 'editMessageReplyMarkup')[1];
+  assert.equal(edit.reply_markup.inline_keyboard[1][0].callback_data, REMIND_OFF);
+  assert.equal(edit.reply_markup.inline_keyboard[0][0].web_app.url, MEAL_PLANNER_URL);
+  await handlePlannerUpdate(privateMessage(5, 'hi'), { db, api });
+  assert.equal(api.calls.at(-1)[1].reply_markup.inline_keyboard[1][0].callback_data, REMIND_OFF);
+  await handlePlannerUpdate(press(REMIND_OFF), { db, api });
+  assert.equal(await reminderActive(db, 5), false);
+});
+
+test('weekly reminders go once a week and stop for users who blocked the bot', async () => {
+  const db = fakeDb(), now = Date.now();
+  for (const uid of [5, 6, 7]) await handlePlannerUpdate({ callback_query: { id: 'c', from: { id: uid }, data: REMIND_ON, message: { message_id: 1, chat: { id: uid, type: 'private' } } } }, { db, api: fakeApi() });
+  await handlePlannerUpdate({ callback_query: { id: 'c', from: { id: 7 }, data: REMIND_OFF, message: { message_id: 1, chat: { id: 7, type: 'private' } } } }, { db, api: fakeApi() });
+  const api = fakeApi();
+  api.sendMessage = async p => { if (p.chat_id === 6) throw Object.assign(Error('Forbidden: bot was blocked by the user'), { error_code: 403 }); api.calls.push(['sendMessage', p]); return { message_id: 1 }; };
+  const first = await sendWeeklyReminders({ db, api, now, gap: 0 });
+  assert.deepEqual(first, { due: 2, sent: 1, stopped: 1, failed: 0, limited: false });
+  assert.equal(api.calls[0][1].chat_id, 5);
+  assert.equal(api.calls[0][1].reply_markup.inline_keyboard[0][0].web_app.url, MEAL_PLANNER_URL);
+  assert.equal((await sendWeeklyReminders({ db, api, now: now + 3600e3, gap: 0 })).due, 0, 'not twice in a week');
+  assert.equal((await sendWeeklyReminders({ db, api, now: now + WEEK_GAP + 1, gap: 0 })).sent, 1, 'blocked user is switched off');
+});
+
+test('wipe also clears reminders', async () => {
+  const db = fakeDb();
+  await handlePlannerUpdate({ callback_query: { id: 'c', from: { id: 5 }, data: REMIND_ON, message: { message_id: 1, chat: { id: 5, type: 'private' } } } }, { db, api: fakeApi() });
+  await wipeUserData(db);
+  assert.equal(db.count('mp_reminders'), 0);
 });
