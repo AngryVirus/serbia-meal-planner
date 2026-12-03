@@ -105,6 +105,18 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  // them out while enough fuller dishes remain for the chosen diet and exclusions.
  const filling={};
  for(const [type,floors] of [['breakfast',[330,250,0]],['main',[450,350,0]],['snack',[0]]]){const all=pool.filter(r=>r.meal===type&&!r.side);for(const f of floors){filling[type]=all.filter(r=>recipeKcal(r)>=f);if(filling[type].length>=Math.min(all.length,p.days*2))break;}}
+ // Variety needs enough different dishes that can actually be bought in the
+ // chosen shops. Each dish may appear at most twice a week (a snack three
+ // times, any dish three times when the choice is small), so too small a choice is reported instead of a monotonous menu.
+ // With a small choice a dish may come back three times (cook once, eat twice).
+ const caps={breakfast:2,main:2,snack:3},cap=meal=>caps[mealType(meal)];
+ for(const type of ['breakfast','main']){
+  const slotsOfType=p.days*p.meals.filter(m=>mealType(m)===type).length;if(!slotsOfType)continue;
+  const have=filling[type].filter(r=>pricer(Object.fromEntries(Object.entries(r.items).map(([k,v])=>[k,Math.ceil(v*portions(p))]))).missing===0).length;
+  if(have<Math.ceil(slotsOfType/2))caps[type]=3;
+  const need=Math.ceil(slotsOfType/3);
+  if(have<need){const error=Error(`С такими настройками подходит слишком мало блюд: для разнообразного меню нужно хотя бы ${need} разных ${type==='main'?'обедов и ужинов':'завтраков'}, а в выбранных магазинах есть продукты только для ${have}. Разрешите больше времени на готовку, другие способы приготовления или добавьте магазины.`);error.code='recipe_coverage';throw error;}
+ }
  const sides={breakfast:pool.filter(r=>r.meal==='breakfast'&&r.side),main:pool.filter(r=>r.meal==='main'&&r.side)};
  let best=null;
  for(let attempt=0;attempt<6;attempt++){
@@ -112,7 +124,11 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   let qualitySum=0;
   for(let d=0;d<p.days;d++)for(const meal of p.meals){
    const at=d*p.meals.length+p.meals.indexOf(meal),pace=budget*0.85*(at+1)/slots;
-   const candidates=filling[mealType(meal)];
+   const all=filling[mealType(meal)],today=id=>plan.some(s=>s.day===d&&(s.recipe===id||s.side===id));
+   // Never the same dish twice a day, and no more than `cap` times a week.
+   let candidates=all.filter(r=>!today(r.id)&&(uses[r.id]||0)<cap(meal));
+   if(!candidates.length)candidates=all.filter(r=>!today(r.id));
+   if(!candidates.length)candidates=all;
    let choice=null;
    for(const r of candidates){
     const next={...totals};for(const [k,v] of Object.entries(r.items))next[k]=(next[k]||0)+Math.ceil(v*portions(p));
@@ -131,10 +147,10 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
    // An extra next to the main dish: soup at lunch, salad at dinner, a small
    // sandwich with a light breakfast. Skipped when the budget is already tight.
    const mainKind=dishKind(choice.r),dayKcal=plan.filter(s=>s.day===d).reduce((n,s)=>n+recipeKcal(recipeById[s.recipe])+(s.side?recipeKcal(recipeById[s.side]):0),0)+recipeKcal(choice.r),
-    wanted=dayKcal>=1950||mealType(meal)==='snack'?[]:meal==='breakfast'?(recipeKcal(choice.r)<400&&mainKind!=='bread'?['bread']:[]):(meal==='lunch'?['soup','salad']:dayKcal<1800?['salad']:[]).filter(k=>k!==mainKind);
+    wanted=dayKcal>=1950||mealType(meal)==='snack'?[]:meal==='breakfast'?(recipeKcal(choice.r)<400&&mainKind!=='bread'?['bread']:[]):[...(meal==='lunch'?['soup','salad']:dayKcal<1800?['salad']:[]),...(dayKcal<1700?['bread']:[])].filter(k=>k!==mainKind);
    let side=null;
    for(const kind of wanted){
-    for(const r of sides[meal==='breakfast'?'breakfast':'main']){
+    for(const r of sides[meal==='breakfast'||kind==='bread'?'breakfast':'main']){
      if(dishKind(r)!==kind||plan.some(s=>s.day===d&&s.side===r.id))continue;
      const next={...totals};for(const [k,v] of Object.entries(r.items))next[k]=(next[k]||0)+Math.ceil(v*portions(p));
      const quote=pricer(next);if(quote.missing>choice.missing)continue;
@@ -161,7 +177,7 @@ export function replacement(plan,index,profile,catalog,today=day()){
 }
 export function replaceWith(plan,index,recipeId,profile){
  const p=normalizeProfile(profile),slot=plan[index],r=recipeById[recipeId];
- if(!slot||!r||!allowed(r,p)||r.meal!==mealType(slot.meal))return null;
+ if(!slot||!r||r.side||!allowed(r,p)||r.meal!==mealType(slot.meal))return null;
  return plan.map((s,i)=>i===index?{...s,recipe:recipeId}:s);
 }
 export function shoppingText(quote){return quote.lines.filter(l=>l.need>0).map(l=>`${ingredients[l.key].name}: ${l.need} ${ingredients[l.key].unit}${l.offer?` — ${l.offer.loose?"на развес":l.packs+" уп."} × ${l.offer.name} · ${l.offer.format} · ${money(l.cost)}`:' — цену уточнить'}`).join('\n');}
@@ -201,9 +217,10 @@ export function portionCost(r,units){let s=0;for(const [k,n] of Object.entries(r
 export function replacementOptions(plan,index,profile,catalog,today=day()){
  const p=normalizeProfile(profile),slot=plan[index];if(!slot)return [];
  const pricer=createPricer(catalog,p,today),base=pricer(demands(plan,p));
- return recipes.filter(r=>r.id!==slot.recipe&&r.meal===mealType(slot.meal)&&allowed(r,p)).map(r=>{
+ // A side dish (a salad, a sandwich) is not a meal of its own.
+ return recipes.filter(r=>r.id!==slot.recipe&&r.meal===mealType(slot.meal)&&!r.side&&allowed(r,p)).map(r=>{
   const q=pricer(demands(plan.map((s,i)=>i===index?{...s,recipe:r.id}:s),p));
-  return {id:r.id,delta:q.total-base.total,missing:q.missing>base.missing,used:plan.some(s=>s.recipe===r.id||s.side===r.id)};
+  return {id:r.id,delta:q.total-base.total,missing:q.missing>base.missing,used:plan.some(s=>s.recipe===r.id||s.side===r.id),sameDay:plan.some((s,i)=>i!==index&&s.day===slot.day&&(s.recipe===r.id||s.side===r.id))};
  });
 }
 // One-tap swap: a dish of about the same price and size that is not already in
@@ -216,5 +233,6 @@ export function quickReplacement(options,currentId,{skip=new Set(),favorites=new
  const keys=r=>Object.entries(r.items).filter(([k])=>!['salt','oil','onion'].includes(k)).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>e[0]);
  const seen={};for(const id of [currentId,...skip])for(const k of keys(recipeById[id]||{items:{}}))seen[k]=(seen[k]||0)+1;
  const score=o=>Math.abs(o.delta)+(o.delta>0?o.delta:0)+(o.used?60000:0)+Math.abs(recipeKcal(recipeById[o.id])-kcal)*30-(favorites.has(o.id)?25000:0)+keys(recipeById[o.id]).reduce((n,k)=>n+(seen[k]||0)*12000,0)+(main&&dishKind(recipeById[o.id])==='salad'?40000:0)+(main&&!proteins.some(k=>recipeById[o.id].items[k])?20000:0);
- return options.filter(o=>!o.missing&&!skip.has(o.id)).sort((a,b)=>score(a)-score(b))[0]?.id||null;
+  const usable=options.filter(o=>!o.missing&&!o.sameDay&&!skip.has(o.id));
+ return usable.sort((a,b)=>score(a)-score(b))[0]?.id||null;
 }

@@ -89,8 +89,11 @@ test('expanded collection is valid and covers simple one-method meals',()=>{
 test('new vegan breakfasts support raw, baked and stewed full-week plans',()=>{
  for(const method of ['raw','bake','stew']){
   const p=normalizeProfile({...defaults,diet:'vegan',allergens:['milk','egg'],methods:[method],maxMinutes:45});
-  const plan=generatePlan(p,catalog,0,today);
+  // Too few vegan dinners for one method is reported, not filled with one dish 14 times.
+  let plan;try{plan=generatePlan(p,catalog,0,today);}catch(e){assert.equal(e.code,'recipe_coverage',method);continue;}
   assert.equal(plan.length,21,method);
+  const uses={};for(const s of plan)uses[s.recipe]=(uses[s.recipe]||0)+1;
+  assert(Math.max(...Object.values(uses))<=3,method);
   for(const slot of plan){
    const recipe=recipeById[slot.recipe];
    assert(allowed(recipe,p),recipe.id);
@@ -163,4 +166,16 @@ test('snacks fill five meals a day when the budget allows and go first when it i
  const poor=generatePlan({...defaults,budget:300,adults:2,meals},catalog,0,today);
  assert.equal(poor.filter(s=>mealType(s.meal)!=='snack').length,21,'main meals are never dropped');
  assert(poor.filter(s=>mealType(s.meal)==='snack').length<14,'snacks are dropped first');
+});
+
+test('no dish twice a day and at most three times a week, even with narrow settings',()=>{
+ for(const input of [{},{methods:['fry'],maxMinutes:30},{methods:['fry','raw'],maxMinutes:15},{diet:'vegetarian',methods:['boil','stew'],maxMinutes:30},{budget:3000,adults:3}]){
+  const p=normalizeProfile({...defaults,...input});let plan;
+  try{plan=generatePlan(p,catalog,1,today);}catch(e){assert.equal(e.code,'recipe_coverage');continue;}
+  const uses={};
+  for(let d=0;d<p.days;d++){const ids=plan.filter(s=>s.day===d).flatMap(s=>[s.recipe,s.side].filter(Boolean));assert.equal(new Set(ids).size,ids.length,JSON.stringify(input));}
+  for(const s of plan)uses[s.recipe]=(uses[s.recipe]||0)+1;
+  assert(Math.max(...Object.values(uses))<=3,JSON.stringify(input));
+  for(const s of plan)if(s.meal!=='breakfast')assert(!recipeById[s.recipe].side||s.meal.startsWith('snack'),s.recipe);
+ }
 });
