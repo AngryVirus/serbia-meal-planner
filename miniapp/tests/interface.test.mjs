@@ -77,7 +77,7 @@ click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getIt
  assert(w.document.querySelector('[lang="sr-Latn"]'));
  click('[data-check]');assert.equal(w.document.querySelectorAll('.shopping-row.done').length,1);
  const opened=[];w.open=url=>{opened.push(url);};
- click('[data-action="share-list"]');assert.match(opened[0],/^https:\/\/t\.me\/share\/url\?url=/);assert.match(decodeURIComponent(opened[0]),/☐ /);
+ click('[data-action="share-list"]');assert.match(opened[0],/^https:\/\/t\.me\/share\/url\?url=/);assert.match(decodeURIComponent(opened[0]),/☐ /);assert(!opened[0].includes('text='),'no link in the shared message');
  click('[data-action="bot-list"]');assert.match(opened[1],/^https:\/\/t\.me\/SerbiaDealsBot\?start=L[A-Za-z0-9_-]+$/);assert(opened[1].length<=26+65);
  const saved=JSON.parse(w.localStorage.getItem('dobar-plan-v1'));assert.equal(saved.profile.budget,5000);assert.equal(saved.profile.pantry.rice,1);assert.equal(saved.plan.length,21);assert(!saved.profile.methods.includes('bake'));assert(saved.plan.every(s=>!['chicken-potato','potato-cheese','baked-oats'].includes(s.recipe)));assert.equal(saved.checked.length,1);assert.equal(saved.favorites.length,1);assert.equal(saved.setupStep,8);assert.equal(saved.quizVersion,3);
  click('#about');assert.match(w.document.querySelector('#dialog-content').textContent,/снимок/);
