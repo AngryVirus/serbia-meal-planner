@@ -210,5 +210,11 @@ test('/help explains the app and /remind shows a toggle', async () => {
   assert.equal(api.calls.at(-1)[1].reply_markup.inline_keyboard[0][0].web_app.url, MEAL_PLANNER_URL);
   await handlePlannerUpdate(privateMessage(5, '/remind'), { db, api });
   assert.match(api.calls.at(-1)[1].text, /выключено/);
-  assert.equal(api.calls.at(-1)[1].reply_markup.inline_keyboard[0][0].callback_data, REMIND_ON);
+  const sent = api.calls.at(-1)[1];
+  assert.equal(sent.reply_markup.inline_keyboard[0][0].callback_data, REMIND_ON);
+  api.editMessageText = async p => { api.calls.push(['editMessageText', p]); return true; };
+  await handlePlannerUpdate({ callback_query: { id: 'c', from: { id: 5 }, data: REMIND_ON, message: { message_id: 40, chat: { id: 5, type: 'private' }, text: sent.text, reply_markup: sent.reply_markup } } }, { db, api });
+  const edit = api.calls.at(-1)[1];
+  assert.match(edit.text, /включено/);
+  assert.equal(edit.reply_markup.inline_keyboard[0][0].callback_data, REMIND_OFF);
 });

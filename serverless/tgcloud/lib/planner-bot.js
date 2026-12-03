@@ -13,6 +13,10 @@ export const WIPE_COMMAND = '/wipe_user_data CONFIRM';
 export const STATS_COMMAND = '/stats';
 export const PROFILE_COMMAND = '/set_profile';
 
+const remindText = on => on
+  ? '🔔 Напоминание включено: раз в неделю, по четвергам вечером, пришлю сообщение, когда обновятся скидки.'
+  : '🔕 Напоминание выключено. Включите — и раз в неделю, по четвергам вечером, я напомню собрать меню по свежим скидкам.';
+
 const HELP = [
   '<b>Как пользоваться</b>',
   '',
@@ -91,7 +95,10 @@ export async function handlePlannerUpdate(update, { db, api }) {
     await setReminder(db, uid, on);
     try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: on ? 'Готово: напомню раз в неделю, когда обновятся цены.' : 'Напоминания выключены.' }); } catch {}
     const markup = withReminderButton(cb.message?.reply_markup, on);
-    if (markup && api.editMessageReplyMarkup) { try { await api.editMessageReplyMarkup({ chat_id: uid, message_id: cb.message.message_id, reply_markup: markup }); } catch {} }
+    // The /remind message also says whether it is on: update its text too.
+    if (markup && /^🔔 Напоминание включено|^🔕 Напоминание выключено/.test(cb.message?.text || '')) {
+      try { await api.editMessageText({ chat_id: uid, message_id: cb.message.message_id, text: remindText(on), reply_markup: markup }); } catch {}
+    } else if (markup && api.editMessageReplyMarkup) { try { await api.editMessageReplyMarkup({ chat_id: uid, message_id: cb.message.message_id, reply_markup: markup }); } catch {} }
     return;
   }
   if (cb) {
@@ -112,8 +119,7 @@ export async function handlePlannerUpdate(update, { db, api }) {
     return;
   }
   if (command === '/remind') {
-    const text = reminder ? '🔔 Напоминание включено: раз в неделю, по четвергам вечером, пришлю сообщение, когда обновятся скидки.' : '🔕 Напоминание выключено. Включите — и раз в неделю, по четвергам вечером, я напомню собрать меню по свежим скидкам.';
-    await api.sendMessage({ chat_id: uid, text, reply_markup: { inline_keyboard: [[reminderButton(Boolean(reminder))]] } });
+    await api.sendMessage({ chat_id: uid, text: remindText(Boolean(reminder)), reply_markup: { inline_keyboard: [[reminderButton(Boolean(reminder))]] } });
     return;
   }
   if (!cb && uid === OWNER_ID && msg.text === STATS_COMMAND) {
