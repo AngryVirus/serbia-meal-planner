@@ -3,11 +3,15 @@
 import { wipeUserData } from './wipe-user-data.js';
 import { decodeShopList } from './shop-code.js';
 import { MEAL_PLANNER_URL } from './links.js';
+import { recordActivity, usageStats, statsText } from './stats.js';
+import { applyBotProfile } from './bot-profile.js';
 import { REMIND_ON, REMIND_OFF, setReminder, reminderActive, reminderButton, withReminderButton } from './reminders.js';
 
 export { MEAL_PLANNER_URL };
 export const OWNER_ID = 340780041;
 export const WIPE_COMMAND = '/wipe_user_data CONFIRM';
+export const STATS_COMMAND = '/stats';
+export const PROFILE_COMMAND = '/set_profile';
 
 const TEXT = '<b>План питания на неделю</b>\n\nНажмите кнопку ниже: приложение составит меню из рецептов по ценам магазинов Сербии.';
 
@@ -57,6 +61,9 @@ export async function handlePlannerUpdate(update, { db, api }) {
   const uid = from?.id;
   if (!Number.isSafeInteger(uid) || uid <= 0 || from.is_bot) return;
   if (msg?.chat?.type !== 'private' || msg.chat.id !== uid) return;
+  const start0 = !cb && typeof msg.text === 'string' ? msg.text.match(/^\/start ([LN][A-Za-z0-9_-]+)$/) : null;
+  const items0 = start0 ? decodeShopList(start0[1]) : null;
+  try { await recordActivity(db, uid, { list: Boolean(items0?.length) }); } catch {}
   if (cb && /^t\d{1,2}$/.test(cb.data || '')) {
     const next = toggleListItem(cb.message?.reply_markup, cb.data);
     try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
@@ -76,13 +83,22 @@ export async function handlePlannerUpdate(update, { db, api }) {
   }
   let reminder = null;
   try { reminder = await reminderActive(db, uid); } catch {}
-  const start = !cb && typeof msg.text === 'string' ? msg.text.match(/^\/start ([LN][A-Za-z0-9_-]+)$/) : null;
-  if (start) {
-    const items = decodeShopList(start[1]);
+  if (start0) {
+    const items = items0;
     if (items?.length) {
       await api.sendMessage({ chat_id: uid, ...shoppingListMessage(items, reminder), link_preview_options: { is_disabled: true } });
       return;
     }
+  }
+  if (!cb && uid === OWNER_ID && msg.text === STATS_COMMAND) {
+    await api.sendMessage({ chat_id: uid, text: statsText(await usageStats(db)), parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+    return;
+  }
+  if (!cb && uid === OWNER_ID && msg.text === PROFILE_COMMAND) {
+    let ok = true;
+    try { await applyBotProfile(api); } catch { ok = false; }
+    await api.sendMessage({ chat_id: uid, text: ok ? 'Описание бота обновлено. Его видно, когда открываешь бота впервые (до кнопки «Старт»).' : 'Не получилось обновить описание бота. Попробуй ещё раз позже.' });
+    return;
   }
   if (!cb && msg.text === WIPE_COMMAND) {
     if (uid !== OWNER_ID) return;

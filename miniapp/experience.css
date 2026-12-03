@@ -142,3 +142,10 @@ body[data-route=setup] #main{padding-bottom:var(--quiz-bottom)}body[data-route=r
 @media(max-width:380px){.wordmark img{height:27px}}
 .meal-swap{display:inline-flex;align-items:center;gap:5px}
 .meal-swap svg{width:17px;height:17px}
+.share-bot{display:flex;align-items:center;gap:12px;margin:24px 0 8px;padding:16px;border-radius:20px;background:var(--surface,#fff);border:1px solid rgba(44,106,160,.18)}
+.share-bot>span{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:rgba(184,51,63,.1);color:#B8333F}
+.share-bot>span svg{width:20px;height:20px}
+.share-bot>div{flex:1;min-width:0}
+.share-bot strong{display:block}
+.share-bot small{display:block;color:var(--muted);line-height:1.4;margin-top:2px}
+.share-bot .secondary{flex:none;width:auto;padding-inline:16px}

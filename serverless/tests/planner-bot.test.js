@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { handlePlannerUpdate, MEAL_PLANNER_URL, OWNER_ID, WIPE_COMMAND } from '../tgcloud/lib/planner-bot.js';
+import { handlePlannerUpdate, MEAL_PLANNER_URL, OWNER_ID, WIPE_COMMAND, STATS_COMMAND, PROFILE_COMMAND } from '../tgcloud/lib/planner-bot.js';
 import { USER_DATA_TABLES, wipeUserData } from '../tgcloud/lib/wipe-user-data.js';
 
 function fakeApi() {
@@ -17,7 +17,7 @@ const privateCallback = (uid, data) => ({ callback_query: { id: 'cb1', from: { i
 
 function fakeDb() {
   const connection = new DatabaseSync(':memory:');
-  for (const t of [...USER_DATA_TABLES, 'sd_offers'].filter(t => t !== 'mp_reminders')) connection.exec(`CREATE TABLE ${t}(x INTEGER)`);
+  for (const t of [...USER_DATA_TABLES, 'sd_offers'].filter(t => !t.startsWith('mp_'))) connection.exec(`CREATE TABLE ${t}(x INTEGER)`);
   const bind = (params = {}) => Object.fromEntries(Object.entries(params).map(([k, v]) => [k.replace(/^:/, ''), v]));
   return {
     connection,
@@ -77,7 +77,7 @@ test('wipe leaves public price tables alone', async () => {
 });
 
 function connectionInsert(db) {
-  for (const t of USER_DATA_TABLES) if (t !== 'mp_reminders') db.connection.prepare(`INSERT INTO ${t} VALUES (1)`).run();
+  for (const t of USER_DATA_TABLES) if (!t.startsWith('mp_')) db.connection.prepare(`INSERT INTO ${t} VALUES (1)`).run();
   db.connection.prepare('CREATE TABLE IF NOT EXISTS sd_offers(x INTEGER)').run();
   db.connection.prepare('INSERT INTO sd_offers VALUES (1)').run();
 }
@@ -163,4 +163,32 @@ test('wipe also clears reminders', async () => {
   await handlePlannerUpdate({ callback_query: { id: 'c', from: { id: 5 }, data: REMIND_ON, message: { message_id: 1, chat: { id: 5, type: 'private' } } } }, { db, api: fakeApi() });
   await wipeUserData(db);
   assert.equal(db.count('mp_reminders'), 0);
+});
+
+test('owner sees usage stats; others get the normal answer', async () => {
+  const db = fakeDb(), api = fakeApi();
+  const code = encodeShopList([{ key: 'potato', need: 800 }]);
+  await handlePlannerUpdate(privateMessage(5, '/start'), { db, api });
+  await handlePlannerUpdate(privateMessage(6, '/start ' + code), { db, api });
+  await handlePlannerUpdate(privateMessage(6, '/start ' + code), { db, api });
+  await handlePlannerUpdate(privateMessage(5, STATS_COMMAND), { db, api });
+  assert.match(api.calls.at(-1)[1].text, /План питания/);
+  await handlePlannerUpdate(privateMessage(OWNER_ID, STATS_COMMAND), { db, api });
+  const text = api.calls.at(-1)[1].text;
+  assert.match(text, /Всего людей: <b>3<\/b>/);
+  assert.match(text, /за 7 дней: <b>1<\/b> чел/);
+  assert.match(text, /за всё время: <b>2<\/b>/);
+  assert.doesNotMatch(text, /\b5\b|\b6\b/, 'no user ids in the report');
+});
+
+test('owner can set the bot description; others cannot', async () => {
+  const db = fakeDb(), api = fakeApi(), set = [];
+  api.setMyDescription = async p => { set.push(p); return true; };
+  api.setMyShortDescription = async p => { set.push(p); assert(p.short_description.length <= 120); return true; };
+  await handlePlannerUpdate(privateMessage(5, PROFILE_COMMAND), { db, api });
+  assert.equal(set.length, 0);
+  await handlePlannerUpdate(privateMessage(OWNER_ID, PROFILE_COMMAND), { db, api });
+  assert.equal(set.length, 2);
+  assert(set[1].description.length <= 512);
+  assert.match(api.calls.at(-1)[1].text, /обновлено/);
 });
