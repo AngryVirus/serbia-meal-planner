@@ -1,4 +1,4 @@
-import {normalize,packageMeasure} from '../serverless/tgcloud/lib/domain.js';
+import {normalize,packageMeasure} from './lib/domain.js';
 import {ingredients} from './recipes.js';
 
 // Deliberately narrow: unknown food, processed meals, pet food and ambiguous sizes

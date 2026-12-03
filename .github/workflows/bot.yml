@@ -1,0 +1,38 @@
+name: Meal planner bot
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "routing = read-only status; deploy = upload the bot code (does not switch users over)"
+        type: choice
+        options: [routing, deploy]
+        default: routing
+      expected_revision:
+        description: "Only for deploy when Telegram already holds code: the revision you reviewed"
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: meal-planner-bot
+  cancel-in-progress: false
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix serverless
+      - run: node --test serverless/tests/*.test.js
+      - name: Run bot operation
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.SERBIA_DEALS_CLOUD_TOKEN }}
+          ACTION: ${{ inputs.action }}
+          EXPECTED: ${{ inputs.expected_revision }}
+        run: |
+          node -e 'const e=process.env;console.log(JSON.stringify({command:e.ACTION,expected_revision:e.EXPECTED||undefined}))' \
+            | node serverless/bridge.mjs

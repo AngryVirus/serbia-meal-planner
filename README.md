@@ -7,3 +7,4 @@ prices from open price lists of Serbian stores.
 - `serverless/tgcloud/lib/domain.js` — shared text normalisation used by the catalogue builder.
 - `docs/MEAL_PLANNER.md` — how the app works and how it is published.
 - `.github/workflows/pages.yml` — publishes `miniapp/` to GitHub Pages on changes to `main`.
+- `serverless/` — the Telegram bot that opens the planner. `.github/workflows/bot.yml` uploads its code; it does not switch users over.
