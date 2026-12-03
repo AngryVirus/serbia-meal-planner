@@ -20,7 +20,7 @@ test('user can configure, generate, replace, inspect and check off shopping item
  await import('../app.js?interface-test');
  const click=selector=>{const el=w.document.querySelector(selector);assert(el,selector);el.click();};
  const settle=()=>new Promise(r=>setTimeout(r,150));
- assert.match(w.document.querySelector('h1').textContent,/Вкусная неделя/);
+ assert.match(w.document.querySelector('h1').textContent,/Меню на неделю из вашего магазина/);
  assert.equal(w.document.querySelectorAll('a[href*="t.me"]').length,0);
  click('[data-route="setup"]');await settle();
  assert.match(w.document.querySelector('#step-content h2').textContent,/покупаете/);
@@ -57,7 +57,7 @@ assert.match(w.document.querySelector('[data-pantry-open="rice"]').textContent,/
 click('[data-category="fruit"]');click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getItem('dobar-plan-v1')).profile.pantry.apple,1);
 click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getItem('dobar-plan-v1')).profile.pantry.apple,undefined);
  click('[data-category="all"]');
- click('[data-action="generate"]');await settle();
+ click('[data-action="generate"]');await new Promise(r=>setTimeout(r,2500));
  assert.equal(w.document.querySelector('#main').hasAttribute('aria-busy'),false);
  assert.equal(w.location.hash,'#ready');click('[data-route="plan"]');await settle();assert.equal(w.document.querySelectorAll('.meal-card').length,3);
  const first=w.document.querySelector('[data-recipe]').dataset.recipe;
@@ -76,7 +76,7 @@ click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getIt
  click('[data-action="delete"]');click('[data-action="confirm-delete"]');await settle();assert.equal(w.localStorage.getItem('dobar-plan-v1'),null);
  // Explicit skip works with no pantry entries.
  click('[data-route="setup"]');await settle();
- click('[data-step="7"]');click('[data-action="skip-pantry"]');await settle();
+ click('[data-step="7"]');click('[data-action="skip-pantry"]');await new Promise(r=>setTimeout(r,2500));
  assert.equal(w.location.hash,'#ready');click('[data-route="plan"]');await settle();assert.equal(w.document.querySelectorAll('.meal-card').length,3);
  assert.deepEqual(JSON.parse(w.localStorage.getItem('dobar-plan-v1')).profile.pantry,{});
  // A restrictive profile exits pantry and offers actionable recovery rather than trapping the user.
@@ -85,11 +85,11 @@ click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getIt
  for(const key of ['fry','boil','stew','raw'])click(`[data-key="methods"][data-value="${key}"]`);
  assert.match(w.document.querySelector('#step-content').textContent,/Нет подходящих блюд/);
  click('[data-action="next"]');assert.match(w.document.querySelector('#form-error').textContent,/Нет блюд/);
- click('[data-step="7"]');click('[data-action="skip-pantry"]');await settle();
+ click('[data-step="7"]');click('[data-action="skip-pantry"]');await new Promise(r=>setTimeout(r,2500));
  assert.equal(w.location.hash,'#plan');assert.match(w.document.querySelector('h2').textContent,/Уточним настройки/);
  click('[data-recover="6"]');await settle();assert.equal(w.location.hash,'#setup');
  click('[data-key="maxMinutes"][data-value="45"]');click('[data-step="7"]');
- click('[data-action="skip-pantry"]');await settle();assert.equal(w.location.hash,'#ready');click('[data-route="plan"]');await settle();assert.equal(w.document.querySelectorAll('.meal-card').length,3);
+ click('[data-action="skip-pantry"]');await new Promise(r=>setTimeout(r,2500));assert.equal(w.location.hash,'#ready');click('[data-route="plan"]');await settle();assert.equal(w.document.querySelectorAll('.meal-card').length,3);
  dom.window.close();
 });
 

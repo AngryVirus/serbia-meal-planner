@@ -4,7 +4,11 @@ on:
     branches: [main]
     paths:
       - 'miniapp/**'
+      - 'collector/**'
       - '.github/workflows/pages.yml'
+  schedule:
+    # Every morning (Belgrade): fresh store prices, otherwise they expire after two days.
+    - cron: '37 6 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -24,6 +28,8 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund --prefix miniapp
       - run: npm test --prefix miniapp
+      - name: Refresh store prices
+        run: python3 -m collector.meal_catalog || echo "::warning::Price refresh failed; keeping the last saved prices"
       - run: npm run build --prefix miniapp
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

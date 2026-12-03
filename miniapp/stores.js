@@ -2,6 +2,7 @@
 export const stores=[
  {id:'lidl',name:'Lidl',local:'Лидл',feed:true},
  {id:'maxi',name:'Maxi',local:'Макси',feed:true},
+ {id:'idea',name:'IDEA',local:'Идеа · Рода · Меркатор',feed:true},
  {id:'aman',name:'Aman',local:'Аман',feed:true},
  {id:'mixmarkt',name:'Mix Markt',local:'Микс Маркт',feed:false},
  {id:'metro',name:'METRO',local:'Метро',feed:true},
