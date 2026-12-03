@@ -529,5 +529,65 @@ export const foodPhotos={
     "sheet": 8,
     "col": 1,
     "row": 2
+  },
+  "buck-porridge-milk": {
+    "sheet": 9,
+    "col": 0,
+    "row": 0
+  },
+  "buck-porridge-apple": {
+    "sheet": 9,
+    "col": 1,
+    "row": 0
+  },
+  "rice-milk-banana": {
+    "sheet": 9,
+    "col": 2,
+    "row": 0
+  },
+  "oats-yogurt-banana": {
+    "sheet": 9,
+    "col": 3,
+    "row": 0
+  },
+  "yogurt-apple-oats": {
+    "sheet": 9,
+    "col": 0,
+    "row": 1
+  },
+  "oat-pancakes-banana": {
+    "sheet": 9,
+    "col": 1,
+    "row": 1
+  },
+  "flour-pancakes-milk": {
+    "sheet": 9,
+    "col": 2,
+    "row": 1
+  },
+  "flour-pancakes-apple": {
+    "sheet": 9,
+    "col": 3,
+    "row": 1
+  },
+  "omelette-cheese": {
+    "sheet": 9,
+    "col": 0,
+    "row": 2
+  },
+  "omelette-spinach": {
+    "sheet": 9,
+    "col": 1,
+    "row": 2
+  },
+  "omelette-zucchini": {
+    "sheet": 9,
+    "col": 2,
+    "row": 2
+  },
+  "scrambled-tomato": {
+    "sheet": 9,
+    "col": 3,
+    "row": 2
   }
 };
