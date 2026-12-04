@@ -164,6 +164,8 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   // Usual split for adults: breakfast ~25 %, lunch ~35-40 % (the main meal of the
   // day in Serbia), dinner ~25-30 % and lighter. About 2 000 kcal a day.
   const [lo,hi]=meal==='breakfast'?[450,750]:meal==='lunch'?[650,1000]:[600,900];q+=Math.max(0,lo-k,k-hi)*40;
+  // The whole day stays near a normal intake: past 2 500 kcal costs extra.
+  {const day=plan.filter(s=>s.day===d).reduce((n,s)=>n+recipeKcal(recipeById[s.recipe])+(s.side?recipeKcal(recipeById[s.side]):0),0)+k;q+=Math.max(0,day-2500)*150;}
   const kind=dishKind(r);
   if(main&&kind==='salad')q+=25000;
   if(main&&kind==='soup'&&meal==='dinner')q+=8000;
@@ -224,7 +226,7 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
    let side=null;
    for(const kind of wanted){
     for(const r of sides[meal==='breakfast'||kind==='bread'?'breakfast':'main']){
-     if(dishKind(r)!==kind||plan.some(s=>s.day===d&&s.side===r.id))continue;
+     if(dishKind(r)!==kind||plan.some(s=>s.day===d&&s.side===r.id)||dayKcal+recipeKcal(r)>2500)continue;
      const next={...totals};for(const [k,v] of Object.entries(r.items))next[k]=(next[k]||0)+Math.ceil(v*portions(p));
      const quote=pricer(next);if(quote.missing>choice.missing)continue;
      const hash=[...r.id].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,(seed+1)*29+attempt*131+d*71);
