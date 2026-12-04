@@ -251,3 +251,4 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 @media(prefers-reduced-motion:reduce){.household-plate{animation:none}}
 .household-plate{animation:none}
 .confirm-actions{display:flex;flex-direction:column;gap:10px;margin-top:16px}.confirm-actions>button{width:100%;min-height:48px}.danger-button.solid{background:#b8333f;border-color:#b8333f;color:#fff}
+@media(max-width:350px){.week-tabs button span{display:none}.week-tabs button{min-height:48px;font-size:.6875rem;line-height:1.25;padding:4px 2px}}
