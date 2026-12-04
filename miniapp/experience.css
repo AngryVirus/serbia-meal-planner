@@ -245,3 +245,8 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .danger-button svg{width:20px;height:20px}.danger-button:active{transform:scale(.97)}
 #about.header-settings{right:12px;width:40px;height:40px;min-width:40px;min-height:40px;top:50%;transform:translateY(-50%)}#about.header-settings svg{width:20px;height:20px}@media(min-width:560px){#about.header-settings{right:24px}}
 #about.header-settings{top:calc(50% + 3px)}
+.household-art{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;width:auto;height:auto;min-height:118px;max-width:340px;border-radius:28px;background:#efe4d3;padding:18px 16px;margin:6px auto 24px;transform:none;color:inherit;box-shadow:inset 0 2px 8px #8a6a4012}
+.household-plate{display:block;filter:drop-shadow(0 4px 6px #5a3d2026);animation:plate-pop .35s ease-out both;animation-delay:var(--d)}
+@keyframes plate-pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.household-plate{animation:none}}
+.household-plate{animation:none}
