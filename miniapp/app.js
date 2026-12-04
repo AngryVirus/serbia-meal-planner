@@ -55,8 +55,9 @@ function togglePantry(key){
  update('pantry',next);render();
  $(`[data-pantry-open="${key}"]`)?.focus();
 }
-let unitKey='',unitMemo={};
-function dishCost(r){const key=(catalog.fetchedAt||'')+'|'+profile.stores.join(',');if(key!==unitKey){unitKey=key;unitMemo=unitPrices(catalog,profile.stores);}return portionCost(r,unitMemo);}
+// Price of one portion on the same shelf, and with the same packs, as the shopping list.
+let unitFor=null;
+function dishCost(r){if(!unitFor||unitFor.catalog!==catalog||unitFor.profile!==profile||unitFor.plan!==plan){const q=plan.length?pricePlan(plan,profile,catalog):null;unitFor={catalog,profile,plan,units:unitPrices(catalog,profile.stores,day(),q?.tier||(profile.quality==='auto'?'middle':profile.quality),q)};}return portionCost(r,unitFor.units);}
 const rsd=c=>money(Math.max(1,Math.round(c/100))*100);
 function pricedStores(ids=null){return stores.filter(x=>(!ids||ids.includes(x.id))&&catalog.offers.some(o=>o.source===x.id&&currentPrice(o)!==null)).map(x=>x.name);}
 function dishFacts(r){const c=dishCost(r);return `${c===null?'':rsd(c)+' за порцию · '}${recipeKcal(r)} ккал`;}

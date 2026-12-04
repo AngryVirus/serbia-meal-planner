@@ -182,7 +182,8 @@ export const bulbQuery=query=>queryGroups(query).some(group=>group.some(word=>/^
 // Catalogue units describe categories in several feeds, not the sale basis.
 // Derive a comparable unit price only from an unambiguous title quantity.
 export function rawPackageMeasure(name){
- const text=String(name),pattern=/(?<![\p{L}\p{N}.,])(\d+(?:[.,]\d+)?)\s*(kg|кг|ml|мл|cl|gr|гр|g|г|l|л)(?![\p{L}\p{N}])/giu;
+ // «1/2 KG» is half a kilo, not 2 kg: turn simple fractions of kg/l into g/ml first.
+ const text=String(name).replace(/(?<![\p{L}\p{N}.,\/])([1-9])\s*\/\s*([2-9])\s*(kg|кг|l|л)(?![\p{L}\p{N}])/giu,(m,a,b,u)=>{const n=1000*a/b;return Number.isInteger(n)&&+a<+b?n+(/^(kg|кг)$/i.test(u)?'g':'ml'):m;}),pattern=/(?<![\p{L}\p{N}.,])(\d+(?:[.,]\d+)?)\s*(kg|кг|ml|мл|cl|gr|гр|g|г|l|л)(?![\p{L}\p{N}])/giu;
  if(/\+\s*\d/.test(text))return null;
  const multi=text.match(/(?<![\p{L}\p{N}])(\d{1,3})\s*[xх×*]\s*(\d+(?:[.,]\d+)?)\s*(kg|кг|ml|мл|cl|gr|гр|g|г|l|л)(?![\p{L}\p{N}])/iu)||text.match(/(?<![\p{L}\p{N}.,])(\d+(?:[.,]\d+)?)\s*(kg|кг|ml|мл|cl|gr|гр|g|г|l|л)\s*[xх×*]\s*(\d{1,3})(?!\d)/iu);
  let multiplier=1,base=text;

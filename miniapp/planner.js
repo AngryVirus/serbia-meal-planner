@@ -299,12 +299,18 @@ export function pantryMatches(profile){
  }).filter(x=>x.matched>0).sort((a,b)=>a.missing.length-b.missing.length||b.matched-a.matched||a.recipe.minutes-b.recipe.minutes);
 }
 
-// Typical cost of one adult portion: a low-quartile shelf price per gram, so a
-// single mispriced pack does not make every dish look free.
-export function unitPrices(catalog,storeIds=null,today=day()){
+// Typical cost of one adult portion on the chosen shelf: a price per gram near
+// what that shelf buys ("cheap" the cheapest offers, "middle" and "better"
+// higher up), never the single cheapest pack, so one mispriced row does not
+// make every dish look free. `basket` (a priced plan) wins: dishes in the menu
+// cost exactly what the shopping list pays per gram.
+export function unitPrices(catalog,storeIds=null,today=day(),tier='middle',basket=null){
  const all={};
  for(const o of catalog.offers||[]){if(storeIds&&!storeIds.includes(o.source))continue;const price=currentPrice(o,today);if(price===null||!(o.amount>0)||!ingredients[o.ingredient])continue;(all[o.ingredient]||=[]).push(price/o.amount);}
- return Object.fromEntries(Object.entries(all).map(([k,list])=>{list.sort((a,b)=>a-b);return [k,list[Math.floor((list.length-1)/4)]];}));
+ const at={cheap:0.05,middle:0.35,better:0.55}[tier]??0.35;
+ const units=Object.fromEntries(Object.entries(all).map(([k,list])=>{list.sort((a,b)=>a-b);return [k,list[Math.floor((list.length-1)*at)]];}));
+ for(const l of basket?.lines||[])if(l.offer)units[l.key]=l.offer.price/l.offer.amount;
+ return units;
 }
 export function portionCost(r,units){let s=0;for(const [k,n] of Object.entries(r.items)){if(units[k]===undefined){if(k==='salt')continue;return null;}s+=units[k]*n;}return Math.round(s);}
 // Every possible swap for one slot with its effect on the shopping bill.

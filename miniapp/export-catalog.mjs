@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
-import {catalogRows} from './catalog.mjs';
+import {catalogRows,dropImplausible} from './catalog.mjs';
 const input=process.argv[2],output=process.argv[3];
 if(!input||!output)throw Error('Usage: node miniapp/export-catalog.mjs INPUT OUTPUT');
 const snapshot=JSON.parse(await fs.readFile(input,'utf8'));
-let offers=snapshot.sources.flatMap(s=>catalogRows(s.offers,s.source));
+let offers=dropImplausible(snapshot.sources.flatMap(s=>catalogRows(s.offers,s.source)));
 // A store that failed today keeps its last published rows; the app still hides
 // any price older than two days, so this only bridges short outages.
 let previous=null;try{previous=JSON.parse(await fs.readFile(output,'utf8'));}catch{}

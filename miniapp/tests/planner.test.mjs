@@ -216,3 +216,25 @@ test('cooking every other day: lunch and dinner come back the next day and chang
  const next=replaceWith(plan,j,opt.id,p);assert.equal(next[i].recipe,opt.id);assert.equal(next[j].recipe,opt.id);
  const daily=generatePlan({...p,cooking:'daily'},catalog,0,today);assert(!daily.some(s=>s.leftover));
 });
+test('price lists: fractions, wrong products and per-kg prices next to big packs',async()=>{
+ const {packageMeasure}=await import('../lib/domain.js');const {dropImplausible}=await import('../catalog.mjs');
+ assert.equal(packageMeasure('PASULJ TETOVAC 1/2KG ALLORO').amount,500);
+ assert.equal(packageMeasure('1/4 KG SIR').amount,250);
+ assert.equal(packageMeasure('MLEKO 1L 6/1').amount,1000);
+ const c=name=>classify({name,unit:'',regular:20000})?.ingredient||null;
+ for(const name of ['PARADAJZ POLPA 400G MUTTI','PARADAJZ KOMADI 400G HEINZ','Kecap paradajz pvc Heinz 342g','Pavlaka masl.paradajz Moja kravica 150g','Kikirki Puter 470G Granum','Puter od badema Lucar 170g','SMRZNUTO TESTO ALFA MINI KIHI SA FETA SIROM 500G','Bezglut.cajni kolutici heljda NP 300g','Pavlaka za kafu 10% MK15 20x10g','Mesni hleb SK4 500g','So Finish 1.5kg','120G FLIPS CAROBNJACI SUNKA','SMRZNUTA PITA JABUKA CIMET 600G','1KG MC KROMPIR WEDGES','PASULJ BELI 400G GARDEN GOOD','Krastavac Maxi 680g','ŠAMPINJONI CELI 700G LIBERO','Peglana paprika Maxi 550g','Torteloni rikota i spanać MK12 500g','BRAŠNO KUKUR ŽUTO INTEG 500G DREN','TESTENINA ALFA SPIRALE SA VRGANJEM 300G','Paradajz čeri, 500g 500g','PARADAJZ CHERRY 400G MUTTI'])assert.equal(c(name),null,name);
+ assert.equal(classify({name:'JAPANSKA JABUKA KAKI  KG',unit:'kg',regular:20000}),null);
+ assert.equal(classify({name:'PLATANO BANANA KG',unit:'kg',regular:20000}),null);
+ for(const [name,key] of [['Paradajz šljivar roma, 500g 500g','tomato'],['Paradajz, 1kg 1kg','tomato'],['PASULJ TETOVAC 1KG ALLORO','beans'],['Šampinjoni, 400g 400g','mushroom'],['Maslac Moja kravica 200g','butter'],['Beli pasulj - Gradištanac MK18 500g','beans'],['Krompir beli, 2kg 2kg','potato']])assert.equal(c(name),key,name);
+ const rows=[...Array(10)].map((_,i)=>({ingredient:'carrot',amount:1000,regular:9000+i*1000})).concat([{ingredient:'carrot',amount:5000,regular:5499,name:'5KG ARO SARGAREPA'}]);
+ const kept=dropImplausible(rows);assert.equal(kept.length,10);assert(!kept.some(r=>r.name));
+});
+test('a dish in the menu costs per portion what the shopping list pays for it',async()=>{
+ const {unitPrices,portionCost,portions}=await import('../planner.js');
+ const p={...defaults,budget:7000,adults:2},plan=generatePlan(p,catalog,0,today),q=pricePlan(plan,p,catalog,today),units=unitPrices(catalog,normalizeProfile(p).stores,today,q.tier,q);
+ const eaten=plan.reduce((s,x)=>s+[x.recipe,x.side].filter(Boolean).reduce((t,id)=>t+portionCost(recipeById[id],units),0)*portions(normalizeProfile(p)),0);
+ const bought=q.lines.reduce((s,l)=>s+(l.offer&&l.need?l.cost*l.need/(l.offer.loose?l.need:l.packs*l.offer.amount):0),0);
+ assert(Math.abs(eaten-bought)<=plan.length*200,`${eaten} vs ${bought}`);
+ const cheap=unitPrices(catalog,null,today,'cheap'),better=unitPrices(catalog,null,today,'better');
+ assert(Object.keys(cheap).every(k=>cheap[k]<=better[k]),'a better shelf never looks cheaper');
+});

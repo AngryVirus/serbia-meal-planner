@@ -6,18 +6,18 @@ import {ingredients} from './recipes.js';
 const rules={
  oats:[/\bovsene pahuljice\b/,/cokol|voc|mix|mesav/],
  rice:[/\bpirinac\b/,/dehran|kas|gotov|terijaki|pilet|mlek|sos|galet|nudl/],
- pasta:[/\btestenina\b/,/punjen|gotov|sos|lazanj|svez|spana|integral/],
- bread:[/\bhleb\b/,/prez|mrv|beli luk|punjen|slatk|suv|tostiran|pita|kaj|brasno|mix |seme|semen|protein|prote|fitnes|energ|snaga|tonus|trikst|bez glut|glute|dijet|chie|bakin|mestemacher|enerdz|hrskav|deus|kreker|dvopek/],
+ pasta:[/\btestenina\b/,/punjen|gotov|sos|lazanj|svez|spana|integral|paradajz|cili|bosilj|vrganj|sargarep|tricolor/],
+ bread:[/\bhleb\b/,/prez|mrv|beli luk|punjen|slatk|suv|tostiran|pita|kaj|brasno|mix |seme|semen|protein|prote|fitnes|energ|snaga|tonus|trikst|bez glut|glute|dijet|chie|bakin|mestemacher|enerdz|hrskav|deus|kreker|dvopek|mesni|brusket|bruschett|brios|sa belim/],
  lentils:[/\bsocivo\b/,/bonduelle|gustona|fusili|protein|\bdip\b|ribella|nam\b|400g garden|gotov|supa|sos|brasno|konz|kuvan|tegl|limenk|pasta|testen|cips|salat|namaz|pire/],
- potato:[/\bkrompir\b/,/pire|zacin|pomfrit|cips|smrzn|pecen|past|njok|obrok|pita|krisk|mini|tex|smrz|start|batat|slatk|frikom|polu/],
- carrot:[/\bsargarepa\b/,/sok|kas|salat|mesav|zamrz|smrzn|rezan|grasak|graš|pouch|frikom|mesav|smrz/],
+ potato:[/\bkrompir\b/,/pire|zacin|pomfrit|cips|smrzn|pecen|past|njok|obrok|pita|krisk|mini|tex|smrz|start|batat|slatk|frikom|polu|wedges|steak|slices|pancake|homestyle|uvijac|kocka|cicok/],
+ carrot:[/\bsargarepa\b/,/sok|kas|salat|mesav|zamrz|smrzn|rezan|grasak|graš|pouch|frikom|mesav|smrz|zelen|celer|marinir|parisian/],
  onion:[/\b(?:crni luk|luk crni|crveni luk|luk crveni|luk ljubicast\w*)\b/,/prah|granul|sus|przen|zacin|naliv|marin|\bmar\b|kolut|smrz|kock|veza|mladi|dinstan|seckan|sirc|chips|cips|majonez/],
- tomato:[/\bparadajz\b/,/sos|sok|pas|pelat|seckan|sus|konz|supa|pire|pure|namaz|kuvan|tomatino|oljust|drobljen|nudle|skus|harin|perec|gauda|sit |sir|pringl/],
- pepper:[/\bpaprika\b/,/pavlac|pavlak|mleven|tucan|ljut|zacin|ajvar|pecen|punjen|filet|kis|tegla|sos|sus|mix|mesav|cips|maslin|preliv|krastav|slatk|cer[ij]|sir|pringl|hrust|mirod|nudle|belolucen|cepkan|aleva|dimlj|kotanyi|sudzuk|suv|naliv|komad/],
+ tomato:[/\bparadajz\b/,/sos|sok|pas|pelat|seckan|sus|konz|supa|pire|pure|namaz|kuvan|tomatino|oljust|drobljen|nudle|skus|harin|perec|gauda|sit |sir|pringl|polpa|pulpa|komadi|cubett|koncentr|kecap|ketchup|limenk|hleb|pavlak|origano|mutti|cherry|ceri|seri|kumato|pikadil|daterin|campari|kampari|grapolo|bumbolin|sunstream|harmony|slatki|mojito|cirio/],
+ pepper:[/\bpaprika\b/,/pavlac|pavlak|mleven|tucan|ljut|zacin|ajvar|pecen|punjen|filet|kis|tegla|sos|sus|mix|mesav|cips|maslin|preliv|krastav|slatk|cer[ij]|sir|pringl|hrust|mirod|nudle|belolucen|cepkan|aleva|dimlj|kotanyi|sudzuk|suv|naliv|komad|gril|\bpec\b|secen|jalapen|cili|chil|peglan|baren|urd|rezan|smrz|moc prirode/],
  cabbage:[/\bkupus\b/,/kis|riban|salat|sarma|papric|kinesk|crven|secen|opran/],
- apple:[/\bjabuk[ae]\b/,/sok|kas|pire|sirce|cips|sus|kompot|strudl|caj|nektar|dzem|pouch|rolnic|palacin|miks|mix|pite|karam|palac|salat/],
- banana:[/\bbanan[ae]\b/,/sok|kas|pire|cips|sus|cokol|keks|jogurt|puding|mlek|nektar|vafl|ukus|protein|top|grask|shallot|luk|kolut|przen|zitaric|alpro/],
- mushroom:[/\bsampinjon\w*\b/,/marin|konz|seckan|sos|supa|pica|testen|sir|sirom/],
+ apple:[/\bjabuk[ae]\b/,/sok|kas|pire|sirce|cips|sus|kompot|strudl|caj|nektar|dzem|pouch|rolnic|palacin|miks|mix|pite|karam|palac|salat|pita|pitic|kaki|smrzn|cimet/],
+ banana:[/\bbanan[ae]\b/,/sok|kas|pire|cips|sus|cokol|keks|jogurt|puding|mlek|nektar|vafl|ukus|protein|top|grask|shallot|luk|kolut|przen|zitaric|alpro|platano/],
+ mushroom:[/\bsampinjon\w*\b/,/marin|konz|seckan|sos|supa|pica|testen|sir|sirom|tegl|doy|dojpak|libero|\bbf\b|alloro|siti|elite|benlian|mikado|\baro\b|chef/],
  mince:[/\bmleven\w* (?:svinjsk\w* |junec\w* )?meso\b|\bmeso mleven\w*|\b(?:svinjsk\w*|junec\w*) mleven\w* meso\b/,/pilec|curec|karabat|dodatak|zacin|organsk|telec|mangulic|cevap|pljesk/],
  pork:[/\bsvinj\w* (?:but|plecka|vrat|kare|meso za gulas)\b|\bsv meso za gulas\b/,/dim|suv|narezak|marin|koz|kostim|slanin|rebar|susenj|barbecue|carnex|boranij|grasak|polupriprem|butcher|podlakt|kolen|butkic|\bfile\b/],
  beef:[/\b(?:junec\w*|juneci|juneca|jun) (?:meso za gulas|kockice za gulas|plecka|snicl\w*|rozbratn\w*)\b|\bmeso za gulas junec\w*/,/dimlj|organsk|wagyu|narez|pasteta|supa|kost|jetra|srce|skemb|brizl|rebr|grudi|trbusin|kobas|salam|prsut|pljesk|cevap|mleven|rostilj|hrana|biftek|bift\b|odlezal|zrenj|rezerv/],
@@ -31,21 +31,21 @@ const rules={
  chicken:[/\bpilec\w* (?:mini )?file\b/,/marin|dim|pohov|panir|gotov|sos|salat|sunka|prsa|crevu|kulen|sunk|vir|nachos|rolovan|sous|kuvan/],
  egg:[/\bjaja\b/,/cokol|testen|prah|prepel|boj/],
  milk:[/\bmleko\b/,/kiselo|cokol|kokos|soj|badem|ovas|ovs|pirinc|kafu|prah|kondenz|mac|telo|body|dove|soy|alpro|odoj|beb|hipp|nan|aptamil|coko|pavlod|derm|kozic|maska|aquav|eco spf|sunc|posle|nakon|kosil|baby|vit |pumpa|becut|set /],
- yogurt:[/\bjogurt\b/,/voc|jagod|cokol|sumsk|soja|napitak|ayran|duo|dez|visnj|breskv|malin|karam|van|protein|tzatz|med|ovsen|prot|pouch|dodoni|zott|badem|pistac|kajsij|biskv|unikat|divine|malag|proactive|vita pro|probio|gulon|taros/],
- cheese:[/\b(?:beli sir|sir beli|feta|sir feta)\b/,/biljn|namaz|pita|roll|spanac|kroket|savijac|burek|gibanic/],
+ yogurt:[/\bjogurt\b/,/voc|jagod|cokol|sumsk|soja|napitak|ayran|duo|dez|visnj|breskv|malin|karam|van|protein|tzatz|med|ovsen|prot|pouch|dodoni|zott|badem|pistac|kajsij|biskv|unikat|divine|malag|proactive|vita pro|probio|gulon|taros|obrok|zitar|lesnik|tecni/],
+ cheese:[/\b(?:beli sir|sir beli|feta|sir feta)\b/,/biljn|namaz|pita|roll|spanac|kroket|savijac|burek|gibanic|testo|kihi|smrznut|zamrz/],
  oil:[/\bsuncokretovo ulje\b/,/mesavin/],
- salt:[/^(?:(?:morska|kuhinjska|jodirana|sitna|krupna|himalajska|tuzlanska) )*(?:so|soli)\b/,/kupk|masin|sud|zacin|mesav|solja|dezodor|somat|henkel|stoc|kalij/],
- flour:[/\bbrasno\b/,/kukuruz|heljd|ovsen|raz|integral|grah|\bint\b|pizz|kolac|keks|mesav|smes|palent|pecivo|pekar|tost|soj|badem|kokos|pirin|kvas|prah za|bio|sprem|puding|krem|pistac|orah|lesnik/],
- buckwheat:[/\bheljda\b/,/palent|kukur|brasn|pahulj|kolac|keks|napitak|mesav|smes|instant|kasa za|kas|kore|gibanic|med|spagete|tester|makar|prziv/],
- beans:[/\bpasulj\b/,/cili|\bsa\b|kobas|sunk|slanin|konz|kuvan|bonduelle|tegla|gotov|salat|supa|sos|pastet|pelat|\dx\d|\bx\d|kom\b|pasta|zacin|smrzn|posn|prebran|mix|texas|alu|tegl|sa /],
+ salt:[/^(?:(?:morska|kuhinjska|jodirana|sitna|krupna|himalajska|tuzlanska) )*(?:so|soli)\b/,/kupk|masin|sud|zacin|mesav|solja|dezodor|somat|henkel|stoc|kalij|finish|masin|sudomas|tablet|kupk/],
+ flour:[/\bbrasno\b/,/kukuruz|heljd|ovsen|raz|integral|grah|\bint\b|pizz|kolac|keks|mesav|smes|palent|pecivo|pekar|tost|soj|badem|kokos|pirin|kvas|prah za|bio|sprem|puding|krem|pistac|orah|lesnik|projin|pros|bezglut|bez glut|bundev|lanen|jecm|spel|polb|protein|schar|mix|free from|farina|torte|crno|kukur|integ/],
+ buckwheat:[/\bheljda\b/,/palent|kukur|brasn|pahulj|kolac|keks|napitak|mesav|smes|instant|kasa za|kas|kore|gibanic|med|spagete|tester|makar|prziv|kolut|cajn|bezglut/],
+ beans:[/\bpasulj\b/,/cili|\bsa\b|kobas|sunk|slanin|konz|kuvan|bonduelle|tegla|gotov|salat|supa|sos|pastet|pelat|\dx\d|\bx\d|kom\b|pasta|zacin|smrzn|posn|prebran|mix|texas|alu|tegl|sa |garden good|podravk|gustona|giana|globus|kiselis|baked|borlotti|cannel|kidney|\bkon\b|^400g (?:aro|mc|pasulj)/],
  zucchini:[/\btikvic\w*\b/,/tikves|vino|sok|kis|konz|sus|mesav|smrzn|zamrz|kuvan|pire|sos|mini|grilov|pohovan|cvet|secen|rezan|kroket|nun/],
- spinach:[/\bspanac\b/,/briket|smrzn|zamrz|kuvan|pire|sos|pelat|supa|kremast|pita|tost|baby|rolnic|roll|kasic|testen|sir|kas|doub/],
- sourCream:[/\b(?:kisela )?pavlaka\b/,/slatk|za kuvanj|za kolac|sprej|uht|biljn|veget|sos|namaz|kreme|soja|kokos|dezert\w*|tort|slag|sladoled|krastav|mirod|maslin|paradaj|parad|pire|meso|luk/],
+ spinach:[/\bspanac\b/,/briket|smrzn|zamrz|kuvan|pire|sos|pelat|supa|kremast|pita|tost|baby|rolnic|roll|kasic|testen|sir|kas|doub|tortel|rikot|njok/],
+ sourCream:[/\b(?:kisela )?pavlaka\b/,/slatk|za kuvanj|za kolac|sprej|uht|biljn|veget|sos|namaz|kreme|soja|kokos|dezert\w*|tort|slag|sladoled|krastav|mirod|maslin|paradaj|parad|pire|meso|luk|kafu|ukus|pecur|20x|x10/],
  cucumber:[/\bkrastav\w*\b/,/kis\w*|sirc|mariniran|konz|sos|salat|sok|kutij|korn|6-9|6 9|mar|amfis|cerio|dijam|podrav|umk|pik|kis|sir|krastavci|pavlak|med/],
  // Ready-to-eat cold cuts for sandwiches: ham, salami, sliced sausage. Raw or
  // grilling sausages, frankfurters, pâté, pizza toppings and biscuits stay out.
- sausage:[/\b(?:salam[ae]|sunk\w*|parizer|parisk\w* kobasic\w*|mortadel\w*|posebn\w* (?:kobasic\w*|kob\b|salam\w*)|alpsk\w* kobasic\w*|pilec\w* kobasic\w*|curec\w* (?:posebn\w* )?(?:kobasic\w*|kob\b)|cajn\w* (?:kobasic\w*|kob\b)|budimsk\w* kobasic\w*|dimljen\w* pecenic\w*|pecenic\w*|mesni narezak|narezak mesni)\b/,/namaz|pastet|pizz|pica|salamur|testen|dodatak|virsl|hrenov|svez|rostilj|gril|sremsk|domac|sudzuk|kulen|krvav|bel\w* kobasic|kolut|pecivo|keks|vafel|kroket|burek|pita|sendvic|tost|kroasan|pogac|kifl|rolnic|salat|grisin|sa povrc|sir\b|okrajc|vegan|veggie|biljn|sojin|smrzn|zamrz|medaljon|\bsa \w*\s?sunk|pas\b|pse|mack|hrana/],
- butter:[/\bmaslac\b|\bputer\b/,/bundev|lesnik|orah|namaz|biljn|margarin|kakao|kreme|kolac|sprej|kroasan|keks|bombon|cokolad|slan|bademov|susamov|kokos|kokic|kifl|bakl|baget|hrust|micro|herb|peciv|marg|zacin|biber|tartuf|limun|malin|vanil|parmez|klement|estrag|mors|cimet|pistac|lesnik|bundev|sol|bel luk|slan|mekan/]
+ sausage:[/\b(?:salam[ae]|sunk\w*|parizer|parisk\w* kobasic\w*|mortadel\w*|posebn\w* (?:kobasic\w*|kob\b|salam\w*)|alpsk\w* kobasic\w*|pilec\w* kobasic\w*|curec\w* (?:posebn\w* )?(?:kobasic\w*|kob\b)|cajn\w* (?:kobasic\w*|kob\b)|budimsk\w* kobasic\w*|dimljen\w* pecenic\w*|pecenic\w*|mesni narezak|narezak mesni)\b/,/namaz|pastet|pizz|pica|salamur|testen|dodatak|virsl|hrenov|svez|rostilj|gril|sremsk|domac|sudzuk|kulen|krvav|bel\w* kobasic|kolut|pecivo|keks|vafel|kroket|burek|pita|sendvic|tost|kroasan|pogac|kifl|rolnic|salat|grisin|sa povrc|sir\b|okrajc|vegan|veggie|biljn|sojin|smrzn|zamrz|medaljon|\bsa \w*\s?sunk|pas\b|pse|mack|hrana|flips|cips|carobnj|grick/],
+ butter:[/\bmaslac\b|\bputer\b/,/bundev|lesnik|orah|namaz|biljn|margarin|kakao|kreme|kolac|sprej|kroasan|keks|bombon|cokolad|slan|bademov|susamov|kokos|kokic|kifl|bakl|baget|hrust|micro|herb|peciv|marg|zacin|biber|tartuf|limun|malin|vanil|parmez|klement|estrag|mors|cimet|pistac|lesnik|bundev|sol|bel luk|slan|mekan|badem|suncokret|kikiri|kikirk|indijsk/]
 };
 const forbidden=/\b(?:hrana|mack|ps[aei]|dog|cat|sapun|sampon|krema|kupka|posuda|solja|igracka|zacinska|seme|keks|kekse|smoothie|smuti|kakao|kikirik\w*|kiselis|so tasty|boom box|namaz|tortilj\w*|konzerv|mesano|smesa|dezert\w*|bombon|kolac|pauc|krem|sladoled|sok|napitak|pudin|gotov|sos|spf\w*|nivea|derm\w*|pavlod\w*|kos[aeu]\w*|coko|choco|cips|chips|kroket\w*|vafl\w*|losion|gel|deo|kupanj\w*|tus|zubn\w*|glade|boj[ae]|kos[ae]|sunc[ae]|sun|pran\w*|sredst\w*|kasic\w*|hipp|juvitana|nutrino|pringles)\b/;
 // Fresh produce sold by weight: the feed's own unit «kg» is the sale basis.
@@ -59,6 +59,8 @@ export function classify(offer){
   if(!include.test(n)||exclude.test(n))continue;
   // «Pečenica» is also a raw cut at the butcher's: only smoked, dried or sliced counts as cold cuts.
   if(key==='sausage'&&/pecenic/.test(n)&&(!/dimlj|suv|slajs|narez|omot|delik|kamper|atm|zast/.test(n)||/\bjun|\bbut\b|b\/k|bez kost|bela pecenic/.test(n)))continue;
+  // Fresh cucumbers are sold by the kilo; jars of pickles come in 680 g or 4 kg packs.
+  if(key==='cucumber'&&packageMeasure(offer.name)&&!/\bbio\b|snack/.test(n))continue;
   let measure=packageMeasure(offer.name),byWeight=false;
   if(!measure&&loose.has(key)&&normalize(offer.unit||'')==='kg'&&!/\b(?:kom|komad|komada|veza|vezica|pak|pakovanje)\b/.test(n)&&!/\d/.test(n.replace(/\b(?:i|1|ii)\b/g,''))){measure={kind:'weight',amount:1000};byWeight=true;}
   if(key==='egg'){
@@ -82,4 +84,12 @@ export function catalogRows(offers,source){
   const match=classify(o);if(!match)return [];
   return [{...match,source:source.alias,store:source.name,format:o.format,name:o.name,regular:o.regular,discount:o.discount,begin:o.begin,end:o.end,date:o.date}];
  });
+}
+// Some price lists give the price per kg next to a big pack («5KG carrots — 55 RSD»,
+// «5KG white cheese — 650 RSD»). Such a row is far cheaper per kg than anything
+// else of the same product: drop rows below 25 % of the cheaper-quarter price.
+export function dropImplausible(rows,share=0.25){
+ const by={};for(const r of rows)if(r.amount>0&&r.regular>0)(by[r.ingredient]||=[]).push(r.regular/r.amount);
+ const floor={};for(const [k,list] of Object.entries(by)){if(list.length<8)continue;list.sort((a,b)=>a-b);floor[k]=list[Math.floor((list.length-1)/4)]*share;}
+ return rows.filter(r=>!(floor[r.ingredient]&&r.regular/r.amount<floor[r.ingredient]));
 }
