@@ -204,3 +204,9 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .store-reason{color:#c0392b}
 .price-note-hide{display:flex;align-items:center;gap:10px;margin:16px 0;font-size:.9375rem;cursor:pointer}.price-note-hide input{width:20px;height:20px}
 .bot-part{margin-top:10px}
+/* The plate fills up while the menu is built: potatoes, then chicken, then salad, in step with the list below. */
+.plate-fill{position:relative;aspect-ratio:440/446;filter:drop-shadow(0 10px 18px rgba(60,40,20,.16))}
+.plate-fill img{position:absolute;inset:0;width:100%;height:100%;opacity:0;animation:plate-in .45s var(--ease) forwards;animation-delay:calc(var(--i)*.5s + .2s)}
+.plate-fill img:first-child{opacity:1;animation:none}
+@keyframes plate-in{from{opacity:0;transform:scale(1.035)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.plate-fill img{animation:none}.plate-fill img:last-child{opacity:1}}
