@@ -221,3 +221,14 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .emoji-chip.photo-chip[aria-pressed=true]::after{content:'✕';position:absolute;top:6px;right:7px;width:18px;height:18px;border-radius:50%;background:var(--primary);color:#fff;font-size:.625rem;display:grid;place-items:center}
 @media(max-width:350px){.emoji-chips.excluded-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kitchen-grid .kitchen-art{width:84px;height:84px;margin:-6px 0 4px -6px}.kitchen-photo{width:100%;height:100%;object-fit:contain;display:block}
+.taste-progress{max-width:360px;margin:4px auto 10px;display:flex;align-items:center;gap:12px;font-size:.8125rem;font-weight:700;color:var(--muted)}.taste-progress>span{white-space:nowrap}.taste-progress>div{flex:1;height:6px;border-radius:6px;background:#e7e0d3;overflow:hidden}.taste-progress i{display:block;height:100%;background:var(--primary);border-radius:6px;transition:width .3s}
+.taste-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:360px;margin:14px auto calc(var(--quiz-bottom,120px) - 30px);position:relative;z-index:3}
+.taste-btn{width:auto;height:56px;border-radius:18px;flex-direction:row;gap:8px;font-size:1rem;font-weight:700;box-shadow:0 6px 16px #162d4314;transition:transform .12s}
+.taste-btn:active{transform:scale(.96)}.taste-btn svg{width:22px;height:22px;flex-shrink:0}.taste-btn span{font-size:1rem;margin:0}
+.taste-btn.nope{background:#fff;color:#b8333f;border:1.5px solid #ecc9cc}
+.taste-btn.like{background:#2e7d4f;color:#fff;border:1.5px solid #2e7d4f}
+.taste-stack{margin-bottom:0}
+@media(max-width:420px){.taste-stack,.taste-progress,.taste-actions{max-width:300px}.taste-info{padding:10px 14px 12px}}
+.taste-hint{margin-bottom:8px}.taste-photo{aspect-ratio:auto;height:clamp(130px,calc(100svh - 600px),280px)}
+.taste-actions.taste-dock{max-width:none;margin:0 0 4px}.quiz-dock .taste-dock+.text-button{min-height:36px;padding:6px}.taste-stack{margin-bottom:12px}
+.taste-photo{height:clamp(110px,calc(100svh - 625px),300px)}
