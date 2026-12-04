@@ -196,3 +196,9 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .over-notice{background:#fdecea;border-color:#f3b8b0;color:#a5281b}
 .cooking-choices{display:flex;gap:9px}.cooking-choices>.choice{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:17px;text-align:left}.cooking-choices small{font-size:.75rem;opacity:.75;line-height:1.3}
 .leftover-tag,.batch-tag{text-transform:none;letter-spacing:0;font-weight:600}.leftover-tag{color:#b5651d}.batch-tag{color:#2e7d4f}
+.shop-picker{margin:12px 0 4px}.shop-picker .field-title{display:block;margin-bottom:8px}.shop-picker .small-note{margin:8px 0 0}
+.choice.shop-chip{flex-direction:column;align-items:flex-start;gap:0;padding:7px 14px;line-height:1.2}.shop-chip small{font-size:.75rem;font-weight:500;color:var(--muted,#6b7280)}.shop-chip.dearer small{color:#c0392b}
+.shopping-row.dearer{background:#fdecea;border-radius:12px}.shopping-row.dearer .price{color:#c0392b;font-weight:700}
+.dearer-note{display:block;margin-top:4px;color:#c0392b;font-weight:600;font-size:.8125rem}
+.estimate-note{display:block;margin-top:4px;color:#8a6d1a;font-size:.8125rem}
+.store-reason{color:#c0392b}

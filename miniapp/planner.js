@@ -19,8 +19,7 @@ export function normalizeProfile(input={}){
  p.stores=Array.isArray(p.stores)?p.stores.filter(x=>stores.some(s=>s.id===x)):defaults.stores;
  p.meals=Array.isArray(p.meals)?mealOrder.filter(x=>p.meals.includes(x)):defaults.meals;
  p.methods=Array.isArray(p.methods)?Object.keys(cookingMethods).filter(k=>p.methods.includes(k)):Object.keys(cookingMethods);
- p.shopping=p.shopping==='single'?'single':'multiple';
- p.quality=['cheap','middle','better'].includes(p.quality)?p.quality:'auto';
+  p.quality=['cheap','middle','better'].includes(p.quality)?p.quality:'auto';
  p.store=p.stores.includes(p.store)?p.store:'auto';
  // "twice": lunch and dinner are cooked for two days, the second day eats what is left.
  p.cooking=p.cooking==='twice'?'twice':'daily';
@@ -51,45 +50,45 @@ export const buyTwice=new Set(['chicken','beef','pork','mince','fish','cevapi','
 // What one person sensibly eats of a product in a week; more makes the menu revolve around it.
 const weeklyLimit={egg:9,cucumber:1200,tomato:1500,cheese:700};
 export function createPricer(catalog,p,today=day()){
- const byIngredient={};
- for(const o of catalog.offers||[]){const price=currentPrice(o,today);if(!p.stores.includes(o.source)||price===null||!ingredients[o.ingredient]||!Number.isFinite(o.amount)||o.amount<=0)continue;
-  (byIngredient[o.ingredient]||=[]).push({...o,price,storeKey:o.source+'|'+o.format});
+ // Offers in the person's shops, and in every shop. The open price lists are
+ // incomplete (Lidl lists only a few hundred products), so a product missing
+ // from the person's shops is priced from the others and marked as an estimate:
+ // carrots are in every Lidl even when its list leaves them out.
+ const mine={},any={};
+ for(const o of catalog.offers||[]){const price=currentPrice(o,today);if(price===null||!ingredients[o.ingredient]||!Number.isFinite(o.amount)||o.amount<=0)continue;
+  const x={...o,price,storeKey:o.source+'|'+o.format};(any[o.ingredient]||=[]).push(x);if(p.stores.includes(o.source))(mine[o.ingredient]||=[]).push(x);
  }
- const stores=[...new Set(Object.values(byIngredient).flat().map(o=>o.storeKey))];
  const cache=new Map();
  // Which shelf to buy from. "cheap": the cheapest that fits. "middle": skips the
  // cheapest ~30 % and the dearest ~20 % of offers by price per kg (or piece).
  // "better": the upper half without the very dearest. With "auto" the middle
  // shelf is used, and the cheap one when the money is short (see tierFor).
  const tier=p.tier||(p.quality==='auto'?'middle':p.quality),bands={cheap:[0,1],middle:[0.3,0.8],better:[0.5,0.9]}[tier];
- function inTier(key,store){
-  const all=(byIngredient[key]||[]).filter(o=>!store||o.storeKey===store);if(all.length<3||tier==='cheap')return all;
+ function inTier(all){
+  if(all.length<3||tier==='cheap')return all;
   const unit=o=>o.price/o.amount,sorted=all.map(unit).sort((a,b)=>a-b),at=q=>sorted[Math.min(sorted.length-1,Math.floor(q*(sorted.length-1)))];
   const lo=at(bands[0]),hi=at(bands[1]),picked=all.filter(o=>unit(o)>=lo&&unit(o)<=hi);return picked.length?picked:all;
  }
- function line(key,required,store=null){
+ // shop: one store id (the person shops only there), or null for the best mix of their shops.
+ function line(key,required,shop=null){
   const have=(p.pantry[key]||0)>0,need=have?0:required;
   if(!need)return {key,required,need:0,cost:0,pantry:required,leftover:0,offer:null};
-  const ck=[key,need,store,tier].join('|');let picked=cache.get(ck);
+  const ck=[key,need,shop,tier].join('|');let picked=cache.get(ck);
   if(picked===undefined){
    picked=null;
+   let list=(mine[key]||[]).filter(o=>!shop||o.source===shop),estimate=false;
+   if(!list.length){list=any[key]||[];estimate=true;}
    // Fresh food left over goes off, so a pack that leaves a lot behind counts as
    // dearer than it is: 30 eggs for a recipe that needs 12 lose to two tens.
-   const waste=perishable.has(key)?0.8:0.15,offers=inTier(key,store);
+   const waste=perishable.has(key)?0.8:0.15,offers=inTier(list);
    for(const o of offers){const packs=o.loose?need/o.amount:Math.ceil(need/o.amount),cost=o.loose?Math.ceil(need*o.price/o.amount):packs*o.price,leftover=o.loose?0:packs*o.amount-need,rank=cost+waste*leftover*o.price/o.amount;
-    if(!picked||rank<picked.rank||(rank===picked.rank&&packs*o.amount<picked.packs*picked.offer.amount))picked={offer:o,packs,cost,leftover,rank};
+    if(!picked||rank<picked.rank||(rank===picked.rank&&packs*o.amount<picked.packs*picked.offer.amount))picked={offer:o,packs,cost,leftover,rank,estimate};
    }cache.set(ck,picked);
   }
   return {key,required,need,pantry:have?required:0,...(picked||{cost:null,offer:null,packs:null,leftover:0})};
  }
- function basket(totals,store=null){const lines=Object.entries(totals).map(([k,n])=>line(k,n,store));return {lines,total:lines.reduce((s,l)=>s+(l.cost||0),0),missing:lines.filter(l=>l.need&&l.cost===null).length,store};}
- return totals=>{
-  if(p.shopping!=='single')return basket(totals);
-  // One shop: the one the person picked, or else the one where the week is cheapest.
-  const own=p.store!=='auto'?stores.filter(s=>s.startsWith(p.store+'|')):[];
-  const choices=(own.length?own:stores).map(s=>basket(totals,s)).sort((a,b)=>a.missing-b.missing||a.total-b.total);
-  return choices[0]||basket(totals);
- };
+ function basket(totals,shop=null){const lines=Object.entries(totals).map(([k,n])=>line(k,n,shop));return {lines,total:lines.reduce((s,l)=>s+(l.cost||0),0),missing:lines.filter(l=>l.need&&l.cost===null).length,estimated:lines.filter(l=>l.need&&l.estimate).length,store:shop};}
+ return (totals,shop=p.store&&p.store!=='auto'?p.store:null)=>basket(totals,shop);
 }
 // With "auto" the middle shelf is used while the week fits the budget; when it
 // does not, the cheapest products are taken so the menu itself need not shrink.
@@ -106,12 +105,16 @@ export function fullness(plan,p){
 // checking whether the middle shelf fits the budget and keeps the plate as full.
 export function tierFor(plan,profile,catalog,today=day()){
  const p=normalizeProfile(profile);if(p.quality!=='auto')return p.quality;
- const mid=createPricer(catalog,{...p,tier:'middle'},today)(demands(plan,p));
+ const mid=createPricer(catalog,{...p,tier:'middle'},today)(demands(plan,p),null);
  return mid.missing===0&&mid.total<=p.budget*100?'middle':'cheap';
 }
-export function pricePlan(plan,profile,catalog,today=day()){
- const p=normalizeProfile(profile),tier=tierFor(plan,p,catalog,today),basket=createPricer(catalog,{...p,tier},today)(demands(plan,p));
- return {...basket,tier,complete:basket.missing===0,withinBudget:basket.missing===0&&basket.total<=p.budget*100};
+// The menu is built on the best mix of the person's shops. In the shopping list
+// they may pick one of those shops: the list is then priced there, and `base`
+// keeps the mixed price so dearer lines and the extra cost can be shown.
+export function pricePlan(plan,profile,catalog,today=day(),store=undefined){
+ const p=normalizeProfile(profile),tier=tierFor(plan,p,catalog,today),pricer=createPricer(catalog,{...p,tier},today),totals=demands(plan,p);
+ const shop=store===undefined?(p.store==='auto'?null:p.store):store,basket=pricer(totals,shop),base=shop?pricer(totals,null):basket;
+ return {...basket,base,tier,complete:basket.missing===0,withinBudget:basket.missing===0&&basket.total<=p.budget*100};
 }
 export function mealAvailability(profile){
  const p=normalizeProfile(profile),pool=recipes.filter(r=>allowed(r,p));
@@ -134,7 +137,7 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  if(!p.stores.length)throw Error('Выберите хотя бы один магазин.');
  if(!p.methods.length)throw Error('Выберите хотя бы один способ приготовления.');
  if(!p.meals.length)throw Error('Выберите хотя бы один приём пищи.');
- const pool=recipes.filter(r=>allowed(r,p)),pricer=createPricer(catalog,p,today);
+ const pool=recipes.filter(r=>allowed(r,p)),pricer=createPricer(catalog,{...p,store:'auto'},today);
  const missing=mealAvailability(p).missing;if(missing.length){const names={breakfast:'завтрака',lunch:'обеда',dinner:'ужина'};const error=Error('Пока мало рецептов для '+missing.map(m=>names[m]).join(', ')+'. Проверьте способы готовки, время и питание.');error.code='recipe_coverage';throw error;}
  // Taste: liked dishes and their main products come first, disliked dishes last.
  const mainKeys=r=>Object.entries(r.items).filter(([k])=>!['salt','oil','onion'].includes(k)).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>e[0]);
@@ -254,7 +257,38 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   const score=quote.missing*1e9+Math.max(0,quote.total-budget)*100+repeat*20000+Math.abs(quote.total-budget*0.85)*0.2+qualitySum;
   if(!best||score<best.score)best={plan,score};
  }
- return best.plan;
+ return p.diet==='any'?spreadMeat(best.plan):best.plan;
+}
+// Meat dishes bunched on some days leave others without any. Moving whole dishes
+// between days (lunch with lunch, dinner with dinner) changes neither the
+// shopping list nor the price, only the order, so every day gets its share.
+// A dish cooked for two days moves together with its second day.
+export function spreadMeat(plan){
+ plan=plan.map(s=>({...s}));
+ const meaty=s=>meatKeys.some(k=>recipeById[s.recipe].items[k]),kcal=s=>recipeKcal(recipeById[s.recipe])+(s.side?recipeKcal(recipeById[s.side]):0);
+ const units=()=>plan.map((s,i)=>i).filter(i=>mealType(plan[i].meal)==='main'&&!plan[i].leftover).map(i=>{const j=partner(plan,i);return j<0?[i]:[i,j];});
+ const count=d=>plan.filter(s=>s.day===d&&mealType(s.meal)==='main'&&meaty(s)).length;
+ const days=[...new Set(plan.map(s=>s.day))];
+ for(let round=0;round<30;round++){
+  let move=null;
+  for(const a of units())for(const b of units()){
+   const sa=plan[a[0]],sb=plan[b[0]];
+   if(a.length!==b.length||sa.meal!==sb.meal||!meaty(sa)||meaty(sb))continue;
+   const da=a.map(i=>plan[i].day),db=b.map(i=>plan[i].day);if(da.some(d=>db.includes(d)))continue;
+   const gain=Math.min(...da.map(count))-Math.max(...db.map(count));if(gain<2)continue;
+   // The swapped-in dish must not already be on that day, and the day must stay near a normal intake.
+   const clash=(u,s)=>u.some(i=>plan.some((x,k)=>k!==i&&x.day===plan[i].day&&(x.recipe===s.recipe||(s.side&&x.side===s.side))));
+   if(clash(a,sb)||clash(b,sa))continue;
+   const dayK=(u,out,inn)=>u.some(i=>plan.filter(x=>x.day===plan[i].day).reduce((n,x)=>n+kcal(x),0)-kcal(out)+kcal(inn)>2600);
+   if(dayK(a,sa,sb)||dayK(b,sb,sa))continue;
+   if(!move||gain>move.gain)move={a,b,gain};
+  }
+  if(!move)break;
+  const take=i=>({recipe:plan[i].recipe,side:plan[i].side});const A=take(move.a[0]),B=take(move.b[0]);
+  const put=(u,v)=>{for(const i of u){plan[i].recipe=v.recipe;if(v.side)plan[i].side=v.side;else delete plan[i].side;}};
+  put(move.a,B);put(move.b,A);
+ }
+ return plan;
 }
 export function replacement(plan,index,profile,catalog,today=day()){
  const p=normalizeProfile(profile),slot=plan[index];if(!slot)return null;
@@ -305,10 +339,11 @@ export function pantryMatches(profile){
 // make every dish look free. `basket` (a priced plan) wins: dishes in the menu
 // cost exactly what the shopping list pays per gram.
 export function unitPrices(catalog,storeIds=null,today=day(),tier='middle',basket=null){
- const all={};
- for(const o of catalog.offers||[]){if(storeIds&&!storeIds.includes(o.source))continue;const price=currentPrice(o,today);if(price===null||!(o.amount>0)||!ingredients[o.ingredient])continue;(all[o.ingredient]||=[]).push(price/o.amount);}
+ const all={},any={};
+ for(const o of catalog.offers||[]){const price=currentPrice(o,today);if(price===null||!(o.amount>0)||!ingredients[o.ingredient])continue;(any[o.ingredient]||=[]).push(price/o.amount);if(!storeIds||storeIds.includes(o.source))(all[o.ingredient]||=[]).push(price/o.amount);}
  const at={cheap:0.05,middle:0.35,better:0.55}[tier]??0.35;
- const units=Object.fromEntries(Object.entries(all).map(([k,list])=>{list.sort((a,b)=>a-b);return [k,list[Math.floor((list.length-1)*at)]];}));
+ // A product missing from the person's shops' price lists is priced from the others, as in the shopping list.
+ const units=Object.fromEntries(Object.entries(any).map(([k,list])=>{list=all[k]||list;list.sort((a,b)=>a-b);return [k,list[Math.floor((list.length-1)*at)]];}));
  for(const l of basket?.lines||[])if(l.offer)units[l.key]=l.offer.price/l.offer.amount;
  return units;
 }

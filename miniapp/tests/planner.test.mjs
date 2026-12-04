@@ -27,9 +27,15 @@ test('promotion activates only between inclusive begin/end dates',()=>{
  const o={...offers[0],discount:7000,begin:'2026-12-01',end:'2026-12-02'};
  assert.equal(currentPrice(o,today),7000);assert.equal(currentPrice({...o,begin:'2026-12-03'},today),10000);assert.equal(currentPrice({...o,end:'2026-12-01'},today),10000);
 });
-test('one-store quote does not combine different formats within a retailer',()=>{
- const rows=[{...offers[0],ingredient:'rice',format:'Maxi',source:'maxi',regular:1000},{...offers[0],ingredient:'milk',format:'Tempo',source:'maxi',regular:1000}];
- const p={...defaults,shopping:'single'};const q=createPricer({offers:rows},p,today)({rice:100,milk:100});assert.equal(q.missing,1);
+test('a shop picked in the shopping list prices there; products missing from its list are estimated from other shops',()=>{
+ const rows=[{...offers[0],ingredient:'rice',source:'maxi',format:'Maxi',regular:20000,amount:1000},{...offers[0],ingredient:'rice',source:'lidl',format:'Lidl',regular:26000,amount:1000},{...offers[0],ingredient:'carrot',source:'maxi',format:'Maxi',regular:9000,amount:1000}];
+ const p={...defaults,stores:['lidl','maxi']},price=createPricer({offers:rows},p,today);
+ const mixed=price({rice:1000,carrot:1000},null),lidl=price({rice:1000,carrot:1000},'lidl');
+ assert.equal(mixed.lines.find(l=>l.key==='rice').offer.source,'maxi');
+ assert.equal(lidl.lines.find(l=>l.key==='rice').offer.source,'lidl');
+ const carrot=lidl.lines.find(l=>l.key==='carrot');assert.equal(carrot.estimate,true);assert.equal(carrot.cost,9000);assert.equal(lidl.missing,0);
+ // Not in any chosen shop at all: still estimated from the rest of the market.
+ const only=createPricer({offers:rows},{...defaults,stores:['lidl']},today)({carrot:1000});assert.equal(only.missing,0);assert.equal(only.lines[0].estimate,true);
 });
 test('allergen and vegan filters remain enforced in generation and replacement',()=>{
  const p=normalizeProfile({...defaults,diet:'vegan',allergens:['gluten'],maxMinutes:45});
