@@ -88,7 +88,7 @@ click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getIt
  assert.equal(w.location.hash,'#ready');click('[data-route="plan"]');await settle();assert.equal(w.document.querySelectorAll('.meal-card').length,3);
  assert.deepEqual(JSON.parse(w.localStorage.getItem('dobar-plan-v1')).profile.pantry,{});
  // A restrictive profile exits pantry and offers actionable recovery rather than trapping the user.
- click('[data-route="setup"]');await settle();click('[data-step="5"]');
+ click('[data-action="quiz-summary"]');assert.match(w.document.querySelector('#dialog-content').textContent,/Ваши настройки/);click('[data-recover="5"]');await settle();
  click('[data-key="maxMinutes"][data-value="15"]');
  for(const key of ['fry','boil','stew','raw'])click(`[data-key="methods"][data-value="${key}"]`);
  assert.match(w.document.querySelector('#step-content').textContent,/Нет подходящих блюд/);
@@ -116,8 +116,10 @@ test('a saved quiz resumes after reload without Telegram or losing exclusions',a
  assert.equal(w.document.querySelector('[data-key="excluded"][data-value="mushroom"]').getAttribute('aria-pressed'),'true');
  assert.equal(w.document.querySelector('[data-step="2"]').getAttribute('aria-current'),'step');
  assert.equal(w.document.querySelector('#navigation').hidden,true);
- const search=w.document.querySelector('#excluded-search');search.value='pecurke';search.dispatchEvent(new w.Event('input',{bubbles:true}));
- assert.equal(w.document.querySelectorAll('[data-key="excluded"]:not([hidden])').length,1);
- assert.equal(w.document.querySelector('[data-key="excluded"]:not([hidden])').dataset.value,'mushroom');
+ // Dislikes sit in folding groups; the group shows how many are ticked.
+ const veg=w.document.querySelector('.dislike-group[data-group="veg"]');
+ assert.match(veg.querySelector('summary').textContent,/выбрано 1/);
+ assert(veg.querySelector('[data-value="mushroom"]'));
+ assert.equal(w.document.querySelector('.dislike-group[data-group="meat"] [data-value="tuna"]').dataset.key,'excluded');
  dom.window.close();
 });
