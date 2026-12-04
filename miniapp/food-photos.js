@@ -933,5 +933,10 @@ export const foodPhotos={
     "sheet": 12,
     "col": 3,
     "row": 1
-  }
+  },
+  "snack-pear": {"file": "snack-pear"},
+  "snack-orange": {"file": "snack-orange"},
+  "snack-mandarins": {"file": "snack-mandarins"},
+  "snack-kiwi": {"file": "snack-kiwi"},
+  "snack-grapes": {"file": "snack-grapes"}
 };

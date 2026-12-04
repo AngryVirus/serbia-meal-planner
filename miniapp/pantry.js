@@ -46,7 +46,7 @@ export function pantryLabel(key,total,stored) {
 }
 
 // Small, consistent vector product illustrations; decorative beside product names.
-const productPhotos=new Set(['salt','tuna','apple','bacon','banana','beans','beef','bread','buckwheat','butter','cabbage','carrot','cevapi','cheese','chicken','cucumber','egg','fish','flour','grillSausage','lentils','milk','mince','mushroom','oats','oil','onion','pasta','pepper','pljeskavica','pork','potato','rice','sauerkraut','sausage','sourCream','spinach','tomato','yogurt','zucchini']);
+const productPhotos=new Set(['salt','pear','orange','mandarin','kiwi','grapes','eggplant','tuna','apple','bacon','banana','beans','beef','bread','buckwheat','butter','cabbage','carrot','cevapi','cheese','chicken','cucumber','egg','fish','flour','grillSausage','lentils','milk','mince','mushroom','oats','oil','onion','pasta','pepper','pljeskavica','pork','potato','rice','sauerkraut','sausage','sourCream','spinach','tomato','yogurt','zucchini']);
 export function productArt(key) {
   if(productPhotos.has(key))return `<img class="product-photo" src="./assets/products/${key}.webp" alt="" loading="lazy" decoding="async" width="256" height="256">`;
   const shapes={
