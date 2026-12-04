@@ -244,3 +244,12 @@ test('a dish in the menu costs per portion what the shopping list pays for it',a
  const cheap=unitPrices(catalog,null,today,'cheap'),better=unitPrices(catalog,null,today,'better');
  assert(Object.keys(cheap).every(k=>cheap[k]<=better[k]),'a better shelf never looks cheaper');
 });
+test('plain pasta and bread never match egg pasta or milk bread (vegan and allergy menus)',()=>{
+ for(const name of ['Testenina sa jajima MK15 500g','TESTENINA SA JAJIMA FETTUCI 500G TR','HLEB TOST PUTER&MLEKO 500G KLAS','HLEB DON DON TOST MLEČNI 500G'])assert.equal(classify({name,regular:20000}),null,name);
+ assert.equal(classify({name:'TESTENINA TAGLIATELLE BEZ JAJA 500G',regular:20000})?.ingredient,'pasta');
+ assert.equal(classify({name:'HLEB BELI 500G',regular:9000})?.ingredient,'bread');
+});
+test('vegetarian and vegan menus use only products their diet allows',()=>{
+ for(const diet of ['vegetarian','vegan']){const p=normalizeProfile({...defaults,diet});const plan=generatePlan(p,catalog,0,today);
+  for(const s of plan)for(const id of [s.recipe,s.side].filter(Boolean))for(const k of Object.keys(recipeById[id].items)){const i=ingredients[k];assert(!i.animal,diet+' '+id+' '+k);if(diet==='vegan')assert(!i.vegetarian&&!i.allergens?.some(a=>a==='milk'||a==='egg'),id+' '+k);}}
+});

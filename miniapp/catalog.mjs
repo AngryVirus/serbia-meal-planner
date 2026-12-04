@@ -6,8 +6,8 @@ import {ingredients} from './recipes.js';
 const rules={
  oats:[/\bovsene pahuljice\b/,/cokol|voc|mix|mesav/],
  rice:[/\bpirinac\b/,/dehran|kas|gotov|terijaki|pilet|mlek|sos|galet|nudl/],
- pasta:[/\btestenina\b/,/punjen|gotov|sos|lazanj|svez|spana|integral|paradajz|cili|bosilj|vrganj|sargarep|tricolor/],
- bread:[/\bhleb\b/,/prez|mrv|beli luk|punjen|slatk|suv|tostiran|pita|kaj|brasno|mix |seme|semen|protein|prote|fitnes|energ|snaga|tonus|trikst|bez glut|glute|dijet|chie|bakin|mestemacher|enerdz|hrskav|deus|kreker|dvopek|mesni|brusket|bruschett|brios|sa belim/],
+ pasta:[/\btestenina\b/,/punjen|gotov|sos|lazanj|svez|spana|integral|paradajz|cili|bosilj|vrganj|sargarep|tricolor|sa jaj|jajim|jajcan|jajcen|jajc/],
+ bread:[/\bhleb\b/,/prez|mrv|beli luk|punjen|slatk|suv|tostiran|pita|kaj|brasno|mix |seme|semen|protein|prote|fitnes|energ|snaga|tonus|trikst|bez glut|glute|dijet|chie|bakin|mestemacher|enerdz|hrskav|deus|kreker|dvopek|mesni|brusket|bruschett|brios|sa belim|mlecn|mleko|puter|maslac|jogurt/],
  lentils:[/\bsocivo\b/,/bonduelle|gustona|fusili|protein|\bdip\b|ribella|nam\b|400g garden|gotov|supa|sos|brasno|konz|kuvan|tegl|limenk|pasta|testen|cips|salat|namaz|pire/],
  potato:[/\bkrompir\b/,/pire|zacin|pomfrit|cips|smrzn|pecen|past|njok|obrok|pita|krisk|mini|tex|smrz|start|batat|slatk|frikom|polu|wedges|steak|slices|pancake|homestyle|uvijac|kocka|cicok/],
  carrot:[/\bsargarepa\b/,/sok|kas|salat|mesav|zamrz|smrzn|rezan|grasak|graš|pouch|frikom|mesav|smrz|zelen|celer|marinir|parisian/],
