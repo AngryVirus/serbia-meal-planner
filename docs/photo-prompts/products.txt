@@ -1,0 +1,46 @@
+Product pictures for "Покупки" and "Запасы" (40). One product per image.
+Save each image as miniapp/assets/products/<key>.webp (Claude cuts, cleans and installs them).
+
+Common style (put at the start of every request):
+Top-down realistic food photo of a single product, centered, on a fully transparent background (PNG), square 1024×1024, soft natural daylight, gentle soft shadow under the product only, no table, no text, no labels, no brand names, no logos. The product fills about 75% of the image and is easy to recognise even when shown very small. Same style as a photo of a white ceramic plate with mashed potatoes, chicken and salad.
+
+ 1 flour        Пшеничная мука     — a small white ceramic bowl of white wheat flour with a little heap on the side
+ 2 buckwheat    Гречка             — a small white ceramic bowl of dry roasted buckwheat groats
+ 3 beans        Фасоль сухая       — a small white ceramic bowl of dry white beans
+ 4 zucchini     Кабачок            — one whole green zucchini lying diagonally, with one round slice beside it
+ 5 spinach      Шпинат             — a small heap of fresh green spinach leaves
+ 6 sourCream    Сметана            — a small white ceramic bowl of thick white sour cream with a spoon swirl
+ 7 sausage      Колбаса            — a short piece of salami-style cooked sausage with three round slices fanned out
+ 8 cucumber     Огурец             — two fresh green cucumbers, one cut in half
+ 9 butter       Сливочное масло    — a block of yellow butter on a small piece of parchment, one corner cut off
+10 oats         Овсяные хлопья     — a small white ceramic bowl of dry rolled oat flakes
+11 rice         Рис                — a small white ceramic bowl of dry white long-grain rice
+12 pasta        Макароны           — a small heap of dry penne pasta
+13 bread        Хлеб               — a round loaf of white bread with two slices cut
+14 lentils      Чечевица           — a small white ceramic bowl of dry brown-green lentils
+15 potato       Картофель          — three whole raw potatoes, one cut in half
+16 carrot       Морковь            — two fresh orange carrots with short green tops
+17 onion        Репчатый лук       — two brown onions, one cut in half showing the rings
+18 tomato       Помидоры           — two ripe red tomatoes, one cut in half
+19 pepper       Сладкий перец      — one red and one yellow sweet bell pepper
+20 cabbage      Капуста            — a whole green-white cabbage head with a cut quarter beside it
+21 apple        Яблоки             — two red apples, one with a leaf
+22 banana       Бананы             — a small bunch of three yellow bananas
+23 mushroom     Шампиньоны         — four white button mushrooms, one cut in half
+24 chicken      Куриное филе       — two raw chicken breast fillets
+25 mince        Мясной фарш        — a neat heap of raw minced meat (pork and beef)
+26 pork         Свинина            — a raw piece of pork neck / shoulder with a little fat
+27 beef         Говядина           — raw beef cut into large cubes for goulash
+28 cevapi       Чевапчичи          — six raw Balkan ćevapi (small skinless minced-meat rolls) in a row
+29 pljeskavica  Плескавица         — one large raw round flat Balkan pljeskavica patty
+30 grillSausage Колбаски для гриля — three raw thin grill sausages in natural casing
+31 bacon        Копчёная грудинка  — a piece of smoked pork belly (slanina) with three thin slices
+32 fish         Рыбное филе        — two raw white fish fillets (hake)
+33 tuna         Тунец консерв.     — an open round tin of tuna chunks, plain silver tin without any label
+34 sauerkraut   Квашеная капуста   — a small white ceramic bowl of shredded sauerkraut
+35 egg          Яйца               — three brown eggs, one cracked open showing the yolk in its half shell
+36 milk         Молоко             — a clear glass bottle of milk without a label, next to a glass of milk
+37 yogurt       Йогурт             — a small glass jar of plain white yogurt without a label, with a spoon
+38 cheese       Белый сыр          — a block of white Serbian brined cheese (like feta) with a few crumbled pieces
+39 oil          Подсолнечное масло — a clear glass bottle of golden sunflower oil without a label, with a sunflower head beside it
+40 salt         Соль               — a small white ceramic bowl of coarse white salt with a few grains spilled
