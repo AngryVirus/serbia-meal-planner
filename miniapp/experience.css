@@ -250,3 +250,4 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 @keyframes plate-pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.household-plate{animation:none}}
 .household-plate{animation:none}
+.confirm-actions{display:flex;flex-direction:column;gap:10px;margin-top:16px}.confirm-actions>button{width:100%;min-height:48px}.danger-button.solid{background:#b8333f;border-color:#b8333f;color:#fff}

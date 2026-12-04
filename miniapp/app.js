@@ -247,7 +247,7 @@ document.addEventListener('click',async e=>{
   case 'download':{const q=pricePlan(plan,profile,catalog),text='План питания — покупки\n'+sourceMessage()+'\n\n'+shoppingText(q)+'\n\n'+(q.complete?'Ориентировочно: ':'Известная часть: ')+money(q.total);const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='dobar-plan-pokupki.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);break;}
   case 'print':window.print();break;
   case 'reload':await loadCatalog();$('#dialog').close();render();toast(loadFailed?'Каталог недоступен. Попробуйте позже.':'Опубликованный каталог проверен.');break;
-  case 'delete':modal('<h2 id="dialog-title">Удалить данные с устройства?</h2><p>Меню, настройки и отметки покупок будут удалены из этого браузера.</p><button class="primary" data-action="confirm-delete">Удалить данные</button>');break;
+  case 'delete':modal('<h2 id="dialog-title">Удалить данные с устройства?</h2><p>Меню, настройки и отметки покупок будут удалены из этого браузера.</p><div class="confirm-actions"><button class="danger-button solid" data-action="confirm-delete">Удалить данные</button><button class="secondary" data-action="price-note-ok">Отмена</button></div>');break;
   case 'confirm-delete':planningError=null;built=false;pantryFilter='all';pantrySearch='';profile=normalizeProfile(defaults);plan=[];checked.clear();favorites.clear();step=0;recipeSearch='';recipeFilter='all';try{localStorage.removeItem('dobar-plan-v1');}catch{}$('#dialog').close();go('home');render();toast('Данные удалены');break;
  }
 });
