@@ -1,5 +1,6 @@
 // Decorative illustrations use the same palette and viewBox as pantry products.
 export function kitchenArt(method){
+ if(['fry','bake','boil','stew','raw'].includes(method))return `<img class="kitchen-photo" src="./assets/kitchen/${method}.webp" alt="" width="256" height="256" decoding="async">`;
  const art={
  fry:'<path d="m14 44 7 17h34l8-17Z" fill="#547a90"/><ellipse cx="38" cy="44" rx="25" ry="8" fill="#304b5b"/><ellipse cx="38" cy="43" rx="19" ry="5" fill="#dcb46e"/><path d="m61 43 13-16" stroke="#8b644b" stroke-width="7" stroke-linecap="round"/><path d="M27 30q-5-5 0-11m14 9q-5-5 0-11" fill="none" stroke="#91a9b1" stroke-width="3" stroke-linecap="round"/>',
  bake:'<rect x="14" y="13" width="52" height="55" rx="7" fill="#63879b"/><rect x="19" y="28" width="42" height="34" rx="4" fill="#273e4a"/><rect x="24" y="37" width="32" height="19" rx="3" fill="#d6a96a"/><path d="M27 46h26" stroke="#eed6a7" stroke-width="3"/><g fill="#f6eee0"><circle cx="24" cy="21" r="3"/><circle cx="36" cy="21" r="3"/><circle cx="56" cy="21" r="3"/></g><path d="M26 32h28" stroke="#f6eee0" stroke-width="3"/>',

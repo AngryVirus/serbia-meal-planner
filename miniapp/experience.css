@@ -220,3 +220,4 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .emoji-chip.photo-chip .chip-photo{width:52px;height:52px}
 .emoji-chip.photo-chip[aria-pressed=true]::after{content:'✕';position:absolute;top:6px;right:7px;width:18px;height:18px;border-radius:50%;background:var(--primary);color:#fff;font-size:.625rem;display:grid;place-items:center}
 @media(max-width:350px){.emoji-chips.excluded-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kitchen-grid .kitchen-art{width:84px;height:84px;margin:-6px 0 4px -6px}.kitchen-photo{width:100%;height:100%;object-fit:contain;display:block}
