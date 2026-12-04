@@ -167,3 +167,5 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .favorite-detail:focus:not(:focus-visible){outline:none}
 /* Plain text, not a link or button: it only says how the dish is cooked. */
 .recipe-methods{color:var(--muted);font-weight:400}
+/* What stays unused in the pack: red so it is seen at a glance. */
+.leftover{display:inline-block;margin-top:4px;color:#c0392b;font-weight:600}
