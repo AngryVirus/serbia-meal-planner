@@ -214,3 +214,4 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .shopping-row{grid-template-columns:44px 22px minmax(0,1fr) auto;align-items:center}.shopping-art{display:grid;width:44px;height:44px;border-radius:12px;background:#f4efe6;padding:3px;place-items:center}.shopping-art svg{width:100%;height:100%}.shopping-row>input{align-self:start;margin-top:3px}.shopping-row>.shopping-art{align-self:start}
 @media(max-width:380px){.shopping-row{grid-template-columns:40px 22px minmax(0,1fr)}.shopping-art{width:40px;height:40px}.shopping-row .price{grid-column:3}}
 @media print{.shopping-art{display:none}.shopping-row{grid-template-columns:24px minmax(0,1fr) auto}}
+.photo-chip{padding:5px 14px 5px 6px}.emoji-chip .chip-photo{width:32px;height:32px;flex-shrink:0;display:grid;place-items:center}.chip-photo img,.chip-photo svg{width:100%;height:100%}
