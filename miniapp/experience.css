@@ -282,3 +282,12 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .cook-timer.done>span{display:none}.cook-timer.done b{grid-row:1;grid-column:1;font-size:.875rem}
 .cook-head strong{margin-top:0;font-size:1.15rem}.cook-head .eyebrow{margin-top:6px}
 .week-tabs button{min-height:44px;font-size:.8125rem;font-weight:700}
+.leftover-list{display:flex;flex-direction:column;gap:8px;margin:4px 0 16px}
+.leftover-row{display:grid;grid-template-columns:auto 40px 1fr auto;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--border);border-radius:14px;background:#fff;cursor:pointer}
+.leftover-row input{width:22px;height:22px;accent-color:var(--primary);margin:0}
+.leftover-art{width:40px;height:40px;display:block}.leftover-art img,.leftover-art svg{width:40px;height:40px;object-fit:contain;display:block}
+.leftover-name{font-weight:600;font-size:.875rem}.leftover-row strong{font-size:.8125rem;color:var(--muted);white-space:nowrap}
+.leftover-row:has(input:not(:checked)){opacity:.55}
+.leftover-panel{margin-bottom:14px}.leftover-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.leftover-chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid #c9dbe8;background:#eef5fa;color:var(--text,#1d2b3a);font-size:.8125rem;font-weight:600}
+.leftover-chip span{font-size:1.1rem;color:var(--muted);line-height:1}

@@ -26,6 +26,8 @@ export function normalizeProfile(input={}){
  const ids=v=>Array.isArray(v)?[...new Set(v.filter(id=>recipeById[id]))]:[];
  p.likes=ids(p.likes);p.dislikes=ids(p.dislikes).filter(id=>!p.likes.includes(id));
  p.pantry=Object.fromEntries(Object.entries(p.pantry||{}).filter(([k,v])=>ingredients[k]&&Number.isFinite(+v)&&+v>0).map(([k,v])=>[k,Math.min(100000,+v)]));
+ // Left from last week's packs, by amount: only that much is not bought again.
+ p.leftovers=Object.fromEntries(Object.entries(p.leftovers&&typeof p.leftovers==='object'?p.leftovers:{}).filter(([k,v])=>ingredients[k]&&!p.pantry[k]&&Number.isFinite(+v)&&+v>0).map(([k,v])=>[k,Math.min(100000,Math.round(+v))]));
  return p;
 }
 // Not liking fish means no tuna either: it is fish too.
@@ -45,6 +47,12 @@ export function demands(plan,p){
 }
 // Food that keeps only a few days in the fridge.
 export const perishable=new Set(['sausage','chicken','beef','pork','mince','fish','cevapi','pljeskavica','grillSausage','milk','yogurt','sourCream','egg','spinach','mushroom','tomato','cucumber','zucchini','banana']);
+// What is left of bought packs and keeps for another week: dry goods, roots,
+// cheese, butter, eggs, unopened cans. Fresh produce, bread and meat are not offered.
+export function leftoverItems(quote){
+ const keeps=k=>(!perishable.has(k)||k==='egg')&&!['bread','pepper','salt'].includes(k);
+ return quote.lines.filter(l=>l.offer&&!l.offer.loose&&l.leftover>0&&keeps(l.key)&&(ingredients[l.key].unit==='шт.'?l.leftover>=2:l.leftover>=100)).map(l=>({key:l.key,amount:l.key==='tuna'?Math.floor(l.leftover/l.offer.amount)*l.offer.amount:ingredients[l.key].unit==='шт.'?Math.floor(l.leftover):Math.floor(l.leftover/10)*10})).filter(i=>i.amount>0).sort((a,b)=>ingredients[a.key].name.localeCompare(ingredients[b.key].name,'ru'));
+}
 // Meat, fish and fresh dairy for the second half of the week are best bought mid-week.
 export const buyTwice=new Set(['chicken','beef','pork','mince','fish','cevapi','pljeskavica','grillSausage','milk','yogurt','sourCream','spinach','mushroom']);
 // What one person sensibly eats of a product in a week; more makes the menu revolve around it.
@@ -71,7 +79,7 @@ export function createPricer(catalog,p,today=day()){
  }
  // shop: one store id (the person shops only there), or null for the best mix of their shops.
  function line(key,required,shop=null){
-  const have=(p.pantry[key]||0)>0,need=have?0:required;
+  const have=(p.pantry[key]||0)>0,left=have?0:Math.min(required,p.leftovers?.[key]||0),need=have?0:required-left;
   if(!need)return {key,required,need:0,cost:0,pantry:required,leftover:0,offer:null};
   const ck=[key,need,shop,tier].join('|');let picked=cache.get(ck);
   if(picked===undefined){
@@ -85,7 +93,7 @@ export function createPricer(catalog,p,today=day()){
     if(!picked||rank<picked.rank||(rank===picked.rank&&packs*o.amount<picked.packs*picked.offer.amount))picked={offer:o,packs,cost,leftover,rank,estimate};
    }cache.set(ck,picked);
   }
-  return {key,required,need,pantry:have?required:0,...(picked||{cost:null,offer:null,packs:null,leftover:0})};
+  return {key,required,need,pantry:have?required:left,...(picked||{cost:null,offer:null,packs:null,leftover:0})};
  }
  function basket(totals,shop=null){const lines=Object.entries(totals).map(([k,n])=>line(k,n,shop));return {lines,total:lines.reduce((s,l)=>s+(l.cost||0),0),missing:lines.filter(l=>l.need&&l.cost===null).length,estimated:lines.filter(l=>l.need&&l.estimate).length,store:shop};}
  return (totals,shop=p.store&&p.store!=='auto'?p.store:null)=>basket(totals,shop);
@@ -147,7 +155,7 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  const likedKeys=new Set(p.likes.flatMap(id=>mainKeys(recipeById[id]))),dislikedKeys=new Set(p.dislikes.flatMap(id=>mainKeys(recipeById[id])).filter(k=>!likedKeys.has(k)));
  // Products at home come first: dishes built on them are preferred, so they get
  // used up. With nothing at home every dish is bought in full, as usual.
- const home=new Set(Object.keys(p.pantry)),basics=['salt','oil','onion'];
+ const home=new Set([...Object.keys(p.pantry),...Object.keys(p.leftovers||{})]),basics=['salt','oil','onion'];
  const fromHome=r=>home.size?mainKeys(r).filter(k=>home.has(k)).length*6000+Object.keys(r.items).filter(k=>home.has(k)&&!basics.includes(k)).length*2000:0;
  const taste=r=>-fromHome(r)+(p.likes.includes(r.id)?-30000:0)+(p.dislikes.includes(r.id)?3e7:0)+mainKeys(r).reduce((s,k)=>s+(likedKeys.has(k)?-8000:0)+(dislikedKeys.has(k)?8000:0),0);
  // Balanced, not merely cheapest: spend toward the budget, keep protein in main

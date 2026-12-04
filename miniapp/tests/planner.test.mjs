@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ingredients,defaults,recipeById,recipes,cookingMethods} from '../recipes.js';
-import {generatePlan,pricePlan,createPricer,currentPrice,allowed,normalizeProfile,replacement,replaceWith,demands} from '../planner.js';
+import {generatePlan,pricePlan,createPricer,currentPrice,allowed,normalizeProfile,replacement,replaceWith,demands,leftoverItems} from '../planner.js';
 import {classify,catalogRows} from '../catalog.mjs';
 const today='2026-12-02';
 const offers=Object.keys(ingredients).map((k,i)=>({id:String(i),ingredient:k,amount:k==='egg'?10:1000,source:'lidl',format:'Lidl',regular:10000,date:today,name:k}));
@@ -256,4 +256,19 @@ test('vegetarian and vegan menus use only products their diet allows',()=>{
 test('automatic replacement never puts a side dish (salad, soup) in place of a meal',()=>{
  const p=normalizeProfile(defaults),plan=generatePlan(p,catalog,0,today);
  for(const i of [0,1,2,5]){const next=replacement(plan,i,p,catalog,today);if(next)assert(!recipeById[next[i].recipe].side,next[i].recipe);}
+});
+
+test('leftovers count by amount: only the missing part is bought',()=>{
+ const q=createPricer(catalog,{...defaults,leftovers:{rice:600}},today)({rice:1400});
+ const l=q.lines[0];assert.equal(l.need,800);assert.equal(l.pantry,600);assert.equal(l.packs,1);
+ const all=createPricer(catalog,{...defaults,leftovers:{rice:2000}},today)({rice:1400});assert.equal(all.lines[0].need,0);assert.equal(all.total,0);
+ assert.deepEqual(normalizeProfile({leftovers:{rice:-5,evil:3,pasta:'250'}}).leftovers,{pasta:250});
+ assert.deepEqual(normalizeProfile({pantry:{rice:1},leftovers:{rice:300}}).leftovers,{},'marked as at home wins');
+});
+test('leftover list keeps dry goods and skips fresh food and small rests',()=>{
+ const q=createPricer(catalog,{...defaults},today)({rice:1400,chicken:500,bread:300,pasta:950,egg:4,tomato:200,oil:432,tuna:300});
+ const items=leftoverItems(q);const keys=items.map(i=>i.key);
+ assert(keys.includes('rice'));assert.equal(items.find(i=>i.key==='rice').amount,600);
+ assert(keys.includes('egg'));assert(!keys.includes('chicken'));assert(!keys.includes('bread'));assert(!keys.includes('tomato'));assert(!keys.includes('pasta'),'50 g is too little to offer');
+ assert.equal(items.find(i=>i.key==='oil').amount,560);assert(!keys.includes('tuna'),'an opened can does not keep');
 });
