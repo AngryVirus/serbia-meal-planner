@@ -200,7 +200,7 @@ test('owner can set the bot description; others cannot', async () => {
   assert.deepEqual(sets[0].commands.map(c => c.command), ['start', 'remind', 'help']);
   assert.deepEqual(sets[1].scope, { type: 'chat', chat_id: OWNER_ID });
   assert(sets[1].commands.some(c => c.command === 'stats'));
-  assert.match(api.calls.at(-1)[1].text, /обновлено/);
+  assert.match(api.calls.at(-1)[1].text, /обновлены/);
 });
 
 test('/help explains the app and /remind shows a toggle', async () => {
@@ -217,4 +217,12 @@ test('/help explains the app and /remind shows a toggle', async () => {
   const edit = api.calls.at(-1)[1];
   assert.match(edit.text, /включено/);
   assert.equal(edit.reply_markup.inline_keyboard[0][0].callback_data, REMIND_OFF);
+});
+
+test('wipe skips tables that no longer exist', async () => {
+  const cleared = [];
+  const db = { run: async sql => { const m = sql.match(/^DELETE FROM (\w+)/); if (!m) return; if (m[1].startsWith('sd_')) throw Error('SQLITE_ERROR: no such table: ' + m[1]); cleared.push(m[1]); } };
+  const result = await wipeUserData(db);
+  assert.deepEqual(result, ['mp_reminders', 'mp_activity']);
+  assert.deepEqual(cleared, ['mp_reminders', 'mp_activity']);
 });

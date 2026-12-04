@@ -55,9 +55,9 @@ def main():
                     snapshot['sources'].append({'source': source, 'offers': offers, 'date': stats['date']})
                     print(json.dumps({'source': source['alias'], 'accepted': len(offers), 'date': stats['date']}), flush=True)
                     break
-                except (OSError, ValueError, SourceUnavailable) as exc: last = exc
+                except Exception as exc: last = exc  # a malformed file must not stop the other stores
             else: raise ValueError('No usable current resource') from last
-        except (OSError, ValueError, SourceUnavailable) as exc:
+        except Exception as exc:
             snapshot['failures'].append({'source': source['alias'], 'reason': failure_category(exc)})
             print(json.dumps(snapshot['failures'][-1]), flush=True)
     if not snapshot['sources']:

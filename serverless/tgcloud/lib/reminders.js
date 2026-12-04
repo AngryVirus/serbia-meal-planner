@@ -26,7 +26,7 @@ export function reminderButton(on) {
 
 export function reminderMessage() {
   return {
-    text: '🛒 <b>Новая неделя — новые скидки</b>\n\nЦены в магазинах обновились. Соберите меню на неделю: приложение подберёт блюда под ваш бюджет.',
+    text: '🛒 <b>Пора собрать меню на неделю</b>\n\nЦены в магазинах обновились. Соберите меню на неделю: приложение подберёт блюда под ваш бюджет.',
     parse_mode: 'HTML',
     reply_markup: { inline_keyboard: [[{ text: '🍽 Собрать меню', web_app: { url: MEAL_PLANNER_URL } }], [reminderButton(true)]] },
     link_preview_options: { is_disabled: true },

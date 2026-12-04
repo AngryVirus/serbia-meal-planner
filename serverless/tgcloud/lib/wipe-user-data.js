@@ -20,8 +20,11 @@ import { ensureActivityTable } from './stats.js';
 export async function wipeUserData(db) {
   await ensureReminderTable(db);
   await ensureActivityTable(db);
+  // Tables of the old deals bot may already be gone: skip those, clear the rest.
+  const cleared = [];
   for (const table of USER_DATA_TABLES) {
-    await db.run(`DELETE FROM ${table}`, {});
+    try { await db.run(`DELETE FROM ${table}`, {}); cleared.push(table); }
+    catch (error) { if (!/no such table/i.test(String(error?.message || error))) throw error; }
   }
-  return USER_DATA_TABLES;
+  return cleared;
 }
