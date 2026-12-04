@@ -281,3 +281,4 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .history-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}.history-actions span{font-weight:700;font-size:.875rem}.history-actions .primary{min-height:44px;padding:10px 16px}
 .cook-timer.done>span{display:none}.cook-timer.done b{grid-row:1;grid-column:1;font-size:.875rem}
 .cook-head strong{margin-top:0;font-size:1.15rem}.cook-head .eyebrow{margin-top:6px}
+.week-tabs button{min-height:44px;font-size:.8125rem;font-weight:700}
