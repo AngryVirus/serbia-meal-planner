@@ -26,6 +26,8 @@ export function normalizeProfile(input={}){
  const ids=v=>Array.isArray(v)?[...new Set(v.filter(id=>recipeById[id]))]:[];
  p.likes=ids(p.likes);p.dislikes=ids(p.dislikes).filter(id=>!p.likes.includes(id));
  p.pantry=Object.fromEntries(Object.entries(p.pantry||{}).filter(([k,v])=>ingredients[k]&&Number.isFinite(+v)&&+v>0).map(([k,v])=>[k,Math.min(100000,+v)]));
+ // Dishes of the last menus, newest first: they come back less often.
+ p.recent=Array.isArray(p.recent)?p.recent.slice(0,4).map(w=>Array.isArray(w)?[...new Set(w.filter(id=>recipeById[id]))]:[]):[];
  // Left from last week's packs, by amount: only that much is not bought again.
  p.leftovers=Object.fromEntries(Object.entries(p.leftovers&&typeof p.leftovers==='object'?p.leftovers:{}).filter(([k,v])=>ingredients[k]&&!p.pantry[k]&&Number.isFinite(+v)&&+v>0).map(([k,v])=>[k,Math.min(100000,Math.round(+v))]));
  return p;
@@ -46,7 +48,7 @@ export function demands(plan,p){
  return Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,Math.ceil(v)]));
 }
 // Food that keeps only a few days in the fridge.
-export const perishable=new Set(['sausage','chicken','beef','pork','mince','fish','cevapi','pljeskavica','grillSausage','milk','yogurt','sourCream','egg','spinach','mushroom','tomato','cucumber','zucchini','banana']);
+export const perishable=new Set(['sausage','chicken','beef','pork','mince','fish','cevapi','pljeskavica','grillSausage','milk','yogurt','sourCream','egg','spinach','mushroom','tomato','cucumber','zucchini','banana','pear','kiwi','grapes','eggplant']);
 // What is left of bought packs and keeps for another week: dry goods, roots,
 // cheese, butter, eggs, unopened cans. Fresh produce, bread and meat are not offered.
 export function leftoverItems(quote){
@@ -157,7 +159,11 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  // used up. With nothing at home every dish is bought in full, as usual.
  const home=new Set([...Object.keys(p.pantry),...Object.keys(p.leftovers||{})]),basics=['salt','oil','onion'];
  const fromHome=r=>home.size?mainKeys(r).filter(k=>home.has(k)).length*6000+Object.keys(r.items).filter(k=>home.has(k)&&!basics.includes(k)).length*2000:0;
- const taste=r=>-fromHome(r)+(p.likes.includes(r.id)?-30000:0)+(p.dislikes.includes(r.id)?3e7:0)+mainKeys(r).reduce((s,k)=>s+(likedKeys.has(k)?-8000:0)+(dislikedKeys.has(k)?8000:0),0);
+ // Last weeks' dishes step back: last week's most, a month ago no longer.
+ const lately={};p.recent.forEach((w,i)=>{for(const id of w)lately[id]=Math.max(lately[id]||0,[30000,20000,11000,5000][i]);});
+ // Meat dishes step back half as much: there are fewer of them, and a meal without meat is worse than a repeat.
+ const meatish=r=>['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna','sausage'].some(k=>r.items[k]);
+ const taste=r=>(lately[r.id]||0)*(p.diet==='any'&&meatish(r)?0.45:1)-fromHome(r)+(p.likes.includes(r.id)?-30000:0)+(p.dislikes.includes(r.id)?3e7:0)+mainKeys(r).reduce((s,k)=>s+(likedKeys.has(k)?-8000:0)+(dislikedKeys.has(k)?8000:0),0);
  // Balanced, not merely cheapest: spend toward the budget, keep protein in main
  // meals, sensible portions and different main products from meal to meal.
  const meats=['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna'],budget=p.budget*100,slots=p.days*p.meals.length,protein=['chicken','egg','cheese','beans','lentils','sausage','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna'];

@@ -204,7 +204,7 @@ function filterRecipes(){
 const batchDay=s=>plan.some(x=>x.leftover&&x.meal===s.meal&&x.day===s.day+1);
 const swapSeen=new Map();
 // Favourite dishes count as liked when a menu is built, so they come up more often.
-function planProfile(){return {...profile,likes:[...new Set([...(profile.likes||[]),...favorites])]};}
+function planProfile(){const ids=pl=>[...new Set(pl.flatMap(s=>[s.recipe,s.side]).filter(Boolean))];return {...profile,likes:[...new Set([...(profile.likes||[]),...favorites])],recent:[...(plan.length?[ids(plan)]:[]),...history.map(h=>ids(h.plan))].slice(0,4)};}
 // Price change of a swap, plus a red warning when the week would go over budget.
 const overBudget=over=>over>=500?`<span class="over-budget">Перерасход бюджета: +${money(Math.round(over/100)*100)}</span>`:'';
 function priceDelta(o,html=true){if(!o)return '';if(o.missing)return ' · нет в выбранных магазинах';const d=Math.round(o.delta/100);return (Math.abs(d)<5?' · та же цена':d>0?` · дороже на ${d} RSD`:` · дешевле на ${-d} RSD`)+(d>=5&&html?overBudget(o.over):'');}

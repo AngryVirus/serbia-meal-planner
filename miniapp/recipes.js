@@ -8,6 +8,7 @@ import {extraRecipes} from './recipes-extra.js';
 import {moreRecipes} from './more-recipes.js';
 import {snackRecipes} from './snacks.js';
 import {meatRecipes} from './recipes-meat.js';
+import {freshRecipes} from './recipes-fresh.js';
 // Recipe amounts are raw ingredients per adult serving, in grams/ml/pieces.
 export const ingredients = {
  flour:{name:'Пшеничная мука',sr:'Brašno',unit:'г',group:'Крупы и хлеб',allergens:['gluten']},
@@ -32,6 +33,12 @@ export const ingredients = {
  cabbage:{name:'Капуста',sr:'Kupus',unit:'г',group:'Овощи и фрукты'},
  apple:{name:'Яблоки',sr:'Jabuka',unit:'г',group:'Овощи и фрукты'},
  banana:{name:'Бананы',sr:'Banana',unit:'г',group:'Овощи и фрукты'},
+ pear:{name:'Груши',sr:'Kruška',unit:'г',group:'Овощи и фрукты'},
+ orange:{name:'Апельсины',sr:'Pomorandža',unit:'г',group:'Овощи и фрукты'},
+ mandarin:{name:'Мандарины',sr:'Mandarina',unit:'г',group:'Овощи и фрукты'},
+ kiwi:{name:'Киви',sr:'Kivi',unit:'г',group:'Овощи и фрукты'},
+ grapes:{name:'Виноград',sr:'Grožđe',unit:'г',group:'Овощи и фрукты'},
+ eggplant:{name:'Баклажан',sr:'Plavi patlidžan',unit:'г',group:'Овощи и фрукты'},
  mushroom:{name:'Шампиньоны',sr:'Šampinjoni',unit:'г',group:'Овощи и фрукты'},
  chicken:{name:'Куриное филе',sr:'Pileći file',unit:'г',group:'Мясо, яйца и молочное',animal:true},
  mince:{name:'Мясной фарш',sr:'Mleveno meso',unit:'г',group:'Мясо, яйца и молочное',animal:true},
@@ -149,7 +156,7 @@ recipes.push(
 );
 
 recipes.push(...moreRecipes, ...[{"id": "sausage-sandwich", "name": "Бутерброды с колбасой", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "sausage": 70}, "methods": ["raw"], "steps": ["Нарежьте хлеб и готовую к употреблению колбасу.", "Разложите колбасу на хлебе. Сырую колбасу для этого рецепта не используйте."], "style": "vegetables"}, {"id": "butter-bread", "name": "Хлеб со сливочным маслом", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "butter": 20}, "methods": ["raw"], "steps": ["Нарежьте хлеб.", "Намажьте размягчённым сливочным маслом."], "style": "vegetables"}, {"id": "cheese-bread", "name": "Бутерброды с белым сыром", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "cheese": 80}, "methods": ["raw"], "steps": ["Нарежьте хлеб, раскрошите сыр.", "Разложите сыр на хлебе."], "style": "vegetables"}, {"id": "sausage-cucumber-bread", "name": "Бутерброды с колбасой и огурцом", "meal": "breakfast", "minutes": 5, "items": {"bread": 100, "sausage": 70, "cucumber": 100}, "methods": ["raw"], "steps": ["Вымойте и нарежьте огурец.", "На хлеб положите готовую к употреблению колбасу и огурец."], "style": "vegetables"}, {"id": "cucumber-tomato-salad", "name": "Салат из огурцов и помидоров", "meal": "main", "minutes": 5, "items": {"cucumber": 200, "tomato": 200, "oil": 10}, "methods": ["raw"], "steps": ["Вымойте и нарежьте огурцы и помидоры.", "Перемешайте овощи и заправьте маслом."], "style": "vegetables"}, {"id": "cucumber-cheese-salad", "name": "Огуречный салат с белым сыром", "meal": "main", "minutes": 5, "items": {"cucumber": 200, "cheese": 100, "oil": 5}, "methods": ["raw"], "steps": ["Вымойте и нарежьте огурец.", "Добавьте раскрошенный сыр и масло. Перемешайте."], "style": "vegetables"}]);
-recipes.push(...extraRecipes, ...batchRecipes2, ...batchRecipes3, ...batchRecipes4, ...batchRecipes5, ...batchRecipes6, ...meatRecipes, ...snackRecipes);
+recipes.push(...extraRecipes, ...batchRecipes2, ...batchRecipes3, ...batchRecipes4, ...batchRecipes5, ...batchRecipes6, ...meatRecipes, ...freshRecipes, ...snackRecipes);
 // breakfast -> breakfast dishes, snack1/snack2 -> snacks, lunch/dinner -> main dishes.
 export const mealType=meal=>meal==='breakfast'?'breakfast':meal==='snack1'||meal==='snack2'?'snack':'main';
 export const mealOrder=['breakfast','snack1','lunch','snack2','dinner'];

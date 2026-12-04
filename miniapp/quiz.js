@@ -13,11 +13,11 @@ export const TASTE_STEP=3;
 export const dislikeGroups=[
  ['meat','Мясо и рыба',['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','sausage','fish','tuna']],
  ['dairy','Яйца и молочное',['egg','milk','yogurt','cheese','sourCream','butter']],
- ['veg','Овощи и грибы',['potato','carrot','onion','tomato','cucumber','pepper','cabbage','sauerkraut','zucchini','spinach','mushroom']],
- ['fruit','Фрукты',['apple','banana']],
+ ['veg','Овощи и грибы',['potato','carrot','onion','tomato','cucumber','pepper','cabbage','sauerkraut','zucchini','eggplant','spinach','mushroom']],
+ ['fruit','Фрукты',['apple','banana','pear','orange','mandarin','kiwi','grapes']],
  ['grains','Крупы, бобовые и хлеб',['rice','buckwheat','oats','pasta','bread','flour','beans','lentils']]
 ];
-export const productEmoji={mince:'🥩',pork:'🐖',beef:'🐄',cevapi:'🍢',pljeskavica:'🍔',grillSausage:'🌭',bacon:'🥓',fish:'🐟',tuna:'🥫',sauerkraut:'🥬',flour:'🌾',buckwheat:'🥣',beans:'🫘',zucchini:'🥒',spinach:'🍃',sourCream:'🍶',sausage:'🌭',cucumber:'🥒',butter:'🧈',oats:'🥣',rice:'🍚',pasta:'🍝',bread:'🍞',lentils:'🫘',potato:'🥔',carrot:'🥕',onion:'🧅',tomato:'🍅',pepper:'🫑',cabbage:'🥬',apple:'🍎',banana:'🍌',mushroom:'🍄',chicken:'🍗',egg:'🥚',milk:'🥛',yogurt:'🥛',cheese:'🧀',oil:'🫒',salt:'🧂'};
+export const productEmoji={pear:'🍐',orange:'🍊',mandarin:'🍊',kiwi:'🥝',grapes:'🍇',eggplant:'🍆',mince:'🥩',pork:'🐖',beef:'🐄',cevapi:'🍢',pljeskavica:'🍔',grillSausage:'🌭',bacon:'🥓',fish:'🐟',tuna:'🥫',sauerkraut:'🥬',flour:'🌾',buckwheat:'🥣',beans:'🫘',zucchini:'🥒',spinach:'🍃',sourCream:'🍶',sausage:'🌭',cucumber:'🥒',butter:'🧈',oats:'🥣',rice:'🍚',pasta:'🍝',bread:'🍞',lentils:'🫘',potato:'🥔',carrot:'🥕',onion:'🧅',tomato:'🍅',pepper:'🫑',cabbage:'🥬',apple:'🍎',banana:'🍌',mushroom:'🍄',chicken:'🍗',egg:'🥚',milk:'🥛',yogurt:'🥛',cheese:'🧀',oil:'🫒',salt:'🧂'};
 export const LAST_STEP=quizSteps.length-1;
 export const restoreStep=value=>Number.isInteger(value)&&value>=0&&value<quizSteps.length?value:0;
 function householdPlates(p){const n=p.adults+p.children,big=n<=4?68:n<=8?54:42,small=Math.round(big*.74);
