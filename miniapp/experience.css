@@ -185,3 +185,10 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .quiz-steps [aria-current="step"]{background:#2c6aa0;border-color:#2c6aa0;color:#fff;font-weight:600}
 .quiz-steps [aria-current="step"] b{background:#fff;color:#2c6aa0}
 .quiz-dock .rebuild{margin-bottom:8px}
+.place-in-menu{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 16px}
+.place-in-menu svg{width:18px;height:18px}
+.place-days h3{margin:16px 0 8px;font-size:1rem}
+.place-slot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:0 0 8px;padding:12px 14px;border:1px solid #e1dbce;border-radius:14px;background:#fffdf8;font:inherit;text-align:left;cursor:pointer}
+.place-slot span{font-weight:600}
+.place-slot small{color:var(--muted)}
+.place-slot:disabled{opacity:.55;cursor:default}
