@@ -243,3 +243,5 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .settings-extra .meta{text-align:center;margin:2px 0 0}
 .danger-button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:16px;border:1.5px solid #ecc9cc;background:#fff;color:#b8333f;font-weight:700;font-size:.9375rem;cursor:pointer}
 .danger-button svg{width:20px;height:20px}.danger-button:active{transform:scale(.97)}
+#about.header-settings{right:12px;width:40px;height:40px;min-width:40px;min-height:40px;top:50%;transform:translateY(-50%)}#about.header-settings svg{width:20px;height:20px}@media(min-width:560px){#about.header-settings{right:24px}}
+#about.header-settings{top:calc(50% + 3px)}
