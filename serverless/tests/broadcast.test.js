@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { handlePlannerUpdate, OWNER_ID } from '../tgcloud/lib/planner-bot.js';
-import { parseButton, sendBatch, NO_ADS } from '../tgcloud/lib/broadcast.js';
+import { parseButton, sendBatch, NO_ADS, postsReport } from '../tgcloud/lib/broadcast.js';
 import { usageStats } from '../tgcloud/lib/stats.js';
 
 function fakeDb() {
@@ -57,7 +57,7 @@ test('owner announcement: preview, button, confirm, send to everyone once', asyn
 
   await handlePlannerUpdate(tap(OWNER_ID, press(api, 'Добавить кнопку')), { db, api });
   await handlePlannerUpdate(msg(OWNER_ID, 'Открыть сайт | https://example.com/x', 51), { db, api });
-  assert.deepEqual(api.last('copyMessage').reply_markup.inline_keyboard[0][0], { text: 'Открыть сайт', url: 'https://example.com/x' });
+  assert.deepEqual(api.last('copyMessage').reply_markup.inline_keyboard[0][0], { text: 'Открыть сайт', callback_data: 'l1' });
 
   await handlePlannerUpdate(tap(OWNER_ID, press(api, 'Отправить')), { db, api });
   assert.match(api.last('editMessageText').text, /Точно отправить/);
@@ -94,9 +94,9 @@ test('ads carry an opt-out button and skip people who pressed it', async () => {
   await handlePlannerUpdate(tap(OWNER_ID, 'b1s'), { db, api });
   await handlePlannerUpdate(tap(OWNER_ID, 'b1y'), { db, api });
   assert.deepEqual(api.copies().map(p => p.chat_id), [5, 6]);
-  assert.equal(api.copies()[0].reply_markup.inline_keyboard.at(-1)[0].callback_data, NO_ADS);
+  assert.equal(api.copies()[0].reply_markup.inline_keyboard.at(-1)[0].callback_data, NO_ADS + '1');
 
-  await handlePlannerUpdate(tap(5, NO_ADS, { reply_markup: api.copies()[0].reply_markup }), { db, api });
+  await handlePlannerUpdate(tap(5, NO_ADS + '1', { reply_markup: api.copies()[0].reply_markup }), { db, api });
   assert.match(api.last('answerCallbackQuery').text, /рекламу больше/);
   assert.deepEqual(api.last('editMessageReplyMarkup').reply_markup.inline_keyboard, []);
   assert.equal((await usageStats(db)).adsOff, 1);
@@ -142,4 +142,30 @@ test('button line parsing', () => {
   assert.deepEqual(parseButton('Канал — t.me/somechannel'), { text: 'Канал', url: 'https://t.me/somechannel' });
   assert.equal(parseButton('no link here'), null);
   assert.equal(parseButton('Bad | javascript:alert(1)'), null);
+});
+
+test('link presses are counted once per person and the button becomes the real link', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5, 6, 7]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/ad'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'sale', 50), { db, api });
+  await handlePlannerUpdate(tap(OWNER_ID, 'b1k'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'Магазин | https://shop.example/x', 51), { db, api });
+  await handlePlannerUpdate(tap(OWNER_ID, 'b1s'), { db, api });
+  await handlePlannerUpdate(tap(OWNER_ID, 'b1y'), { db, api });
+  const markup = api.copies()[0].reply_markup;
+  for (const uid of [5, 5, 6]) await handlePlannerUpdate(tap(uid, 'l1', { reply_markup: markup }), { db, api });
+  await handlePlannerUpdate(tap(OWNER_ID, 'l1', { reply_markup: markup }), { db, api });
+  const swapped = api.last('editMessageReplyMarkup').reply_markup.inline_keyboard;
+  assert.deepEqual(swapped[0][0], { text: 'Магазин', url: 'https://shop.example/x' });
+  assert.equal(swapped[1][0].callback_data, NO_ADS + '1', 'the opt-out button stays');
+  await handlePlannerUpdate(tap(7, NO_ADS + '1', { reply_markup: markup }), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, '/posts'), { db, api });
+  const report = api.last('sendMessage').text;
+  assert.match(report, /Доставлено: <b>3<\/b>/);
+  assert.match(report, /Нажали на кнопку «Магазин»: <b>2<\/b> \(67%\)/);
+  assert.match(report, /Отключили рекламу: 1 \(33%\)/);
+  await handlePlannerUpdate(msg(5, '/posts'), { db, api });
+  assert.doesNotMatch(api.last('sendMessage').text, /Итоги/);
+  assert.match(await postsReport(fakeDb()), /пока не было/);
 });

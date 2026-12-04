@@ -168,17 +168,17 @@ test('wipe also clears reminders', async () => {
 test('owner sees usage stats; others get the normal answer', async () => {
   const db = fakeDb(), api = fakeApi();
   const code = encodeShopList([{ key: 'potato', need: 800 }]);
-  await handlePlannerUpdate(privateMessage(5, '/start'), { db, api });
-  await handlePlannerUpdate(privateMessage(6, '/start ' + code), { db, api });
-  await handlePlannerUpdate(privateMessage(6, '/start ' + code), { db, api });
-  await handlePlannerUpdate(privateMessage(5, STATS_COMMAND), { db, api });
+  await handlePlannerUpdate(privateMessage(51234, '/start'), { db, api });
+  await handlePlannerUpdate(privateMessage(61234, '/start ' + code), { db, api });
+  await handlePlannerUpdate(privateMessage(61234, '/start ' + code), { db, api });
+  await handlePlannerUpdate(privateMessage(51234, STATS_COMMAND), { db, api });
   assert.match(api.calls.at(-1)[1].text, /План питания/);
   await handlePlannerUpdate(privateMessage(OWNER_ID, STATS_COMMAND), { db, api });
   const text = api.calls.at(-1)[1].text;
   assert.match(text, /Всего людей: <b>3<\/b>/);
   assert.match(text, /за 7 дней: <b>1<\/b> чел/);
   assert.match(text, /за всё время: <b>2<\/b>/);
-  assert.doesNotMatch(text, /\b5\b|\b6\b/, 'no user ids in the report');
+  assert.doesNotMatch(text, /51234|61234/, 'no user ids in the report');
 });
 
 test('owner can set the bot description; others cannot', async () => {
@@ -223,6 +223,6 @@ test('wipe skips tables that no longer exist', async () => {
   const cleared = [];
   const db = { run: async sql => { const m = sql.match(/^DELETE FROM (\w+)/); if (!m) return; if (m[1].startsWith('sd_')) throw Error('SQLITE_ERROR: no such table: ' + m[1]); cleared.push(m[1]); } };
   const result = await wipeUserData(db);
-  assert.deepEqual(result, ['mp_reminders', 'mp_activity', 'mp_prefs', 'mp_posts', 'mp_owner_state']);
-  assert.deepEqual(cleared, ['mp_reminders', 'mp_activity', 'mp_prefs', 'mp_posts', 'mp_owner_state']);
+  assert.deepEqual(result, ['mp_reminders', 'mp_activity', 'mp_prefs', 'mp_posts', 'mp_owner_state', 'mp_clicks', 'mp_optouts']);
+  assert.deepEqual(cleared, ['mp_reminders', 'mp_activity', 'mp_prefs', 'mp_posts', 'mp_owner_state', 'mp_clicks', 'mp_optouts']);
 });

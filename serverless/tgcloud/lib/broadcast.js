@@ -7,9 +7,13 @@
 const TABLES = [
   'CREATE TABLE IF NOT EXISTS mp_prefs(id INTEGER PRIMARY KEY,no_ads INTEGER NOT NULL DEFAULT 0,blocked INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS mp_posts(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,src INTEGER NOT NULL,btn_text TEXT,btn_url TEXT,state TEXT NOT NULL DEFAULT \'draft\',created INTEGER NOT NULL,started INTEGER NOT NULL DEFAULT 0,cursor INTEGER NOT NULL DEFAULT 0,sent INTEGER NOT NULL DEFAULT 0,failed INTEGER NOT NULL DEFAULT 0,gone INTEGER NOT NULL DEFAULT 0,lock INTEGER NOT NULL DEFAULT 0)',
+  // Who pressed a post's link button, and who turned ads off under which ad: one row per person.
+  'CREATE TABLE IF NOT EXISTS mp_clicks(post INTEGER NOT NULL,uid INTEGER NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(post,uid))',
+  'CREATE TABLE IF NOT EXISTS mp_optouts(post INTEGER NOT NULL,uid INTEGER NOT NULL,PRIMARY KEY(post,uid))',
   'CREATE TABLE IF NOT EXISTS mp_owner_state(id INTEGER PRIMARY KEY,mode TEXT NOT NULL DEFAULT \'\',post INTEGER NOT NULL DEFAULT 0)',
 ];
-export const BROADCAST_TABLES = ['mp_prefs', 'mp_posts', 'mp_owner_state'];
+export const BROADCAST_TABLES = ['mp_prefs', 'mp_posts', 'mp_owner_state', 'mp_clicks', 'mp_optouts'];
+export const POSTS_COMMAND = '/posts';
 export const NEWS_COMMAND = '/post', AD_COMMAND = '/ad', CANCEL_COMMAND = '/cancel';
 export const NO_ADS = 'na';
 export const BATCH = 100;
@@ -45,8 +49,9 @@ async function remaining(db, post, ownerId) {
 // The buttons under the post as users see it.
 export function postMarkup(post) {
   const rows = [];
-  if (post.btn_text && post.btn_url) rows.push([{ text: post.btn_text, url: post.btn_url }]);
-  if (post.kind === 'ad') rows.push([{ text: '🙈 Не показывать рекламу', callback_data: NO_ADS }]);
+  // The link goes through the bot first, so presses can be counted for the advertiser.
+  if (post.btn_text && post.btn_url) rows.push([{ text: post.btn_text, callback_data: `l${post.id}` }]);
+  if (post.kind === 'ad') rows.push([{ text: '🙈 Не показывать рекламу', callback_data: `${NO_ADS}${post.id}` }]);
   return rows.length ? { inline_keyboard: rows } : undefined;
 }
 
@@ -231,9 +236,41 @@ export async function handleOwnerBroadcast({ db, api, msg, cb, ownerId, now = Da
 }
 
 // A user turns ads off from the button under an ad.
-export async function turnAdsOff(db, uid) {
+export async function turnAdsOff(db, uid, postId = 0) {
   await ensureBroadcastTables(db);
   await db.run('INSERT INTO mp_prefs(id,no_ads) VALUES(:u,1) ON CONFLICT(id) DO UPDATE SET no_ads=1', { ':u': uid });
+  if (postId) await db.run('INSERT OR IGNORE INTO mp_optouts(post,uid) VALUES(:p,:u)', { ':p': postId, ':u': uid });
+}
+
+// The first press on a post's link button is counted, then the button turns
+// into the real link in that person's message: the next press opens it.
+export async function openPostLink({ db, api, cb, uid, ownerId, now = Date.now() }) {
+  await ensureBroadcastTables(db);
+  const id = Number(cb.data.slice(1)), post = await getPost(db, id);
+  if (!post?.btn_url) { try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {} return; }
+  if (uid !== ownerId) await db.run('INSERT OR IGNORE INTO mp_clicks(post,uid,at) VALUES(:p,:u,:now)', { ':p': id, ':u': uid, ':now': now });
+  const rows = (cb.message?.reply_markup?.inline_keyboard || []).map(row => row.map(b => (b.callback_data === cb.data ? { text: b.text, url: post.btn_url } : b)));
+  try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: 'Нажмите кнопку ещё раз — откроется ссылка.' }); } catch {}
+  if (rows.length && api.editMessageReplyMarkup) { try { await api.editMessageReplyMarkup({ chat_id: uid, message_id: cb.message.message_id, reply_markup: { inline_keyboard: rows } }); } catch {} }
+}
+
+// Results of the last posts for the owner: delivered, link presses, ads turned off.
+export async function postsReport(db, now = Date.now()) {
+  await ensureBroadcastTables(db);
+  const posts = await db.all("SELECT p.*,(SELECT COUNT(*) FROM mp_clicks c WHERE c.post=p.id) AS clicks,(SELECT COUNT(*) FROM mp_optouts o WHERE o.post=p.id) AS optouts FROM mp_posts p WHERE p.state IN ('sending','done') ORDER BY p.id DESC LIMIT 10", {});
+  if (!posts.length) return '📬 Рассылок пока не было.\n\n/post — объявление, /ad — реклама.';
+  const date = t => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Belgrade' });
+  const pct = (a, b) => (b ? ` (${Math.round(100 * a / b)}%)` : '');
+  const lines = ['📬 <b>Итоги рассылок</b>', ''];
+  for (const p of posts) {
+    lines.push(`${p.kind === 'ad' ? '💼 Реклама' : '📢 Объявление'} · ${date(p.started || p.created)}${p.state === 'sending' ? ' · <i>не дослана</i>' : ''}`);
+    lines.push(`Доставлено: <b>${p.sent}</b>${p.gone ? ` · заблокировали бота: ${p.gone}` : ''}`);
+    if (p.btn_url) lines.push(`Нажали на кнопку «${esc(p.btn_text)}»: <b>${p.clicks}</b>${pct(p.clicks, p.sent)}`);
+    if (p.kind === 'ad') lines.push(`Отключили рекламу: ${p.optouts}${pct(p.optouts, p.sent)}`);
+    lines.push('');
+  }
+  lines.push('<i>Каждого человека считаем один раз, сколько бы он ни нажимал.</i>');
+  return lines.join('\n');
 }
 
 // Someone who blocked the bot and came back gets posts again.

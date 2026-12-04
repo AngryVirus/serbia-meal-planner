@@ -23,6 +23,7 @@ export const OWNER_COMMANDS = [
   { command: 'stats', description: 'Статистика бота' },
   { command: 'post', description: 'Объявление всем пользователям' },
   { command: 'ad', description: 'Рекламная рассылка' },
+  { command: 'posts', description: 'Итоги рассылок: доставлено и нажатия' },
   { command: 'set_profile', description: 'Обновить описание и меню бота' },
 ];
 

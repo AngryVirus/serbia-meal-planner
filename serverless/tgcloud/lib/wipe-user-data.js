@@ -15,6 +15,8 @@ export const USER_DATA_TABLES = [
   'mp_prefs',
   'mp_posts',
   'mp_owner_state',
+  'mp_clicks',
+  'mp_optouts',
 ];
 
 import { ensureReminderTable } from './reminders.js';
