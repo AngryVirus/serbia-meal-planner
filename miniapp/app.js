@@ -147,6 +147,8 @@ function showRecipe(id,times=1){const r=recipeById[id];if(!r)return;times=times=
 // Cooking mode: the recipe step by step, with timers, while the screen stays on.
 let cook=null,cookTick=null,wakeLock=null;
 const keepAwake=async on=>{try{if(on&&!wakeLock&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener?.('release',()=>{wakeLock=null;});}else if(!on&&wakeLock){await wakeLock.release();wakeLock=null;}}catch{wakeLock=null;}};
+window.addEventListener('offline',()=>toast('Нет интернета. Меню, рецепты и список покупок продолжают работать.'));
+if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js').catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(cook&&document.visibilityState==='visible')keepAwake(true);});
 function cookStart(id,times){const r=recipeById[id];if(!r)return;cook={id,times:times===2?2:1,step:0,got:new Set(),timer:null};keepAwake(true);clearInterval(cookTick);cookTick=setInterval(cookTimerTick,500);cookRender();}
 document.getElementById('dialog')?.addEventListener('close',()=>{if(cook)cookStop();});
