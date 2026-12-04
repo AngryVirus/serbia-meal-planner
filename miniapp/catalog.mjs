@@ -42,11 +42,14 @@ const rules={
  spinach:[/\bspanac\b/,/briket|smrzn|zamrz|kuvan|pire|sos|pelat|supa|kremast|pita|tost|baby|rolnic|roll|kasic|testen|sir|kas|doub/],
  sourCream:[/\b(?:kisela )?pavlaka\b/,/slatk|za kuvanj|za kolac|sprej|uht|biljn|veget|sos|namaz|kreme|soja|kokos|dezert\w*|tort|slag|sladoled|krastav|mirod|maslin|paradaj|parad|pire|meso|luk/],
  cucumber:[/\bkrastav\w*\b/,/kis\w*|sirc|mariniran|konz|sos|salat|sok|kutij|korn|6-9|6 9|mar|amfis|cerio|dijam|podrav|umk|pik|kis|sir|krastavci|pavlak|med/],
+ // Ready-to-eat cold cuts for sandwiches: ham, salami, sliced sausage. Raw or
+ // grilling sausages, frankfurters, pâté, pizza toppings and biscuits stay out.
+ sausage:[/\b(?:salam[ae]|sunk\w*|parizer|parisk\w* kobasic\w*|mortadel\w*|posebn\w* (?:kobasic\w*|kob\b|salam\w*)|alpsk\w* kobasic\w*|pilec\w* kobasic\w*|curec\w* (?:posebn\w* )?(?:kobasic\w*|kob\b)|cajn\w* (?:kobasic\w*|kob\b)|budimsk\w* kobasic\w*|dimljen\w* pecenic\w*|pecenic\w*|mesni narezak|narezak mesni)\b/,/namaz|pastet|pizz|pica|salamur|testen|dodatak|virsl|hrenov|svez|rostilj|gril|sremsk|domac|sudzuk|kulen|krvav|bel\w* kobasic|kolut|pecivo|keks|vafel|kroket|burek|pita|sendvic|tost|kroasan|pogac|kifl|rolnic|salat|grisin|sa povrc|sir\b|okrajc|vegan|veggie|biljn|sojin|smrzn|zamrz|medaljon|\bsa \w*\s?sunk|pas\b|pse|mack|hrana/],
  butter:[/\bmaslac\b|\bputer\b/,/bundev|lesnik|orah|namaz|biljn|margarin|kakao|kreme|kolac|sprej|kroasan|keks|bombon|cokolad|slan|bademov|susamov|kokos|kokic|kifl|bakl|baget|hrust|micro|herb|peciv|marg|zacin|biber|tartuf|limun|malin|vanil|parmez|klement|estrag|mors|cimet|pistac|lesnik|bundev|sol|bel luk|slan|mekan/]
 };
 const forbidden=/\b(?:hrana|mack|ps[aei]|dog|cat|sapun|sampon|krema|kupka|posuda|solja|igracka|zacinska|seme|keks|kekse|smoothie|smuti|kakao|kikirik\w*|kiselis|so tasty|boom box|namaz|tortilj\w*|konzerv|mesano|smesa|dezert\w*|bombon|kolac|pauc|krem|sladoled|sok|napitak|pudin|gotov|sos|spf\w*|nivea|derm\w*|pavlod\w*|kos[aeu]\w*|coko|choco|cips|chips|kroket\w*|vafl\w*|losion|gel|deo|kupanj\w*|tus|zubn\w*|glade|boj[ae]|kos[ae]|sunc[ae]|sun|pran\w*|sredst\w*|kasic\w*|hipp|juvitana|nutrino|pringles)\b/;
 // Fresh produce sold by weight: the feed's own unit «kg» is the sale basis.
-const loose=new Set(['potato','carrot','onion','tomato','pepper','cabbage','apple','banana','zucchini','cucumber','mushroom','pork','beef','fish','sauerkraut','cevapi','pljeskavica','bacon','grillSausage']);
+const loose=new Set(['potato','carrot','onion','tomato','pepper','cabbage','apple','banana','zucchini','cucumber','mushroom','pork','beef','fish','sauerkraut','cevapi','pljeskavica','bacon','grillSausage','sausage']);
 export function classify(offer){
  // «Mešano mleveno meso» is ordinary mixed mince, not a mixed product.
  const n=normalize(offer.name).replace(/\bmesano (mleven\w* meso)\b/,'$1');
@@ -54,6 +57,8 @@ export function classify(offer){
  if(forbidden.test(n)||/\b(?:cca|ca|rinfuz|rinfuza|dzak)\b/.test(n))return null;
  for(const [key,[include,exclude]] of Object.entries(rules)){
   if(!include.test(n)||exclude.test(n))continue;
+  // «Pečenica» is also a raw cut at the butcher's: only smoked, dried or sliced counts as cold cuts.
+  if(key==='sausage'&&/pecenic/.test(n)&&(!/dimlj|suv|slajs|narez|omot|delik|kamper|atm|zast/.test(n)||/\bjun|\bbut\b|b\/k|bez kost|bela pecenic/.test(n)))continue;
   let measure=packageMeasure(offer.name),byWeight=false;
   if(!measure&&loose.has(key)&&normalize(offer.unit||'')==='kg'&&!/\b(?:kom|komad|komada|veza|vezica|pak|pakovanje)\b/.test(n)&&!/\d/.test(n.replace(/\b(?:i|1|ii)\b/g,''))){measure={kind:'weight',amount:1000};byWeight=true;}
   if(key==='egg'){
@@ -64,8 +69,10 @@ export function classify(offer){
   const kind=ingredients[key].unit==='г'?'weight':ingredients[key].unit==='мл'?'volume':'pieces';
   if(!measure||measure.kind!==kind)return null;
   // Reject very small sachets, seasoning quantities and implausible packages.
-  if(kind==='weight'&&(measure.amount<(key==='salt'?100:key==='tuna'?140:150)||measure.amount>10000))return null;
+  if(kind==='weight'&&(measure.amount<(key==='salt'?100:key==='tuna'?140:key==='sausage'?90:150)||measure.amount>10000))return null;
   if(kind==='volume'&&(measure.amount<200||measure.amount>5000))return null;
+  // A per-kg cold-cut price below 400 RSD is a pack price filed under «kg».
+  if(byWeight&&key==='sausage'&&Number.isFinite(offer.regular)&&offer.regular<40000)return null;
   return byWeight?{ingredient:key,amount:1000,loose:true}:{ingredient:key,amount:measure.amount};
  }
  return null;

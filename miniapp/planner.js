@@ -43,7 +43,7 @@ export function demands(plan,p){
  return Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,Math.ceil(v)]));
 }
 // Food that keeps only a few days in the fridge.
-export const perishable=new Set(['chicken','beef','pork','mince','fish','cevapi','pljeskavica','grillSausage','milk','yogurt','sourCream','egg','spinach','mushroom','tomato','cucumber','zucchini','banana']);
+export const perishable=new Set(['sausage','chicken','beef','pork','mince','fish','cevapi','pljeskavica','grillSausage','milk','yogurt','sourCream','egg','spinach','mushroom','tomato','cucumber','zucchini','banana']);
 // Meat, fish and fresh dairy for the second half of the week are best bought mid-week.
 export const buyTwice=new Set(['chicken','beef','pork','mince','fish','cevapi','pljeskavica','grillSausage','milk','yogurt','sourCream','spinach','mushroom']);
 // What one person sensibly eats of a product in a week; more makes the menu revolve around it.
@@ -155,10 +155,11 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   // Omnivores expect meat or fish most days: lunch or dinner without it costs
   // extra, and a day that reaches dinner with no meat at all costs a lot more.
   if(p.diet==='any'&&main&&!meats.some(x=>r.items[x])){q+=9000;if(meal==='dinner'&&!plan.some(s=>s.day===d&&meats.some(x=>recipeById[s.recipe].items[x])))q+=20000;}
-  if(p.diet==='any'&&meal==='breakfast'&&meats.some(x=>r.items[x]))q-=3000;
+  // A sandwich with ham or a omelette with sausage now and then: omnivores expect it.
+  if(p.diet==='any'&&meal==='breakfast'&&[...meats,'sausage'].some(x=>r.items[x]))q-=7000;
   // Not chicken every day: each kind of meat or fish is welcome two or three
   // times a week, after that another kind is preferred.
-  for(const x of meats)if(r.items[x]){const n=plan.filter(s=>recipeById[s.recipe].items[x]).length;if(n>=3)q+=(n-2)*12000;}
+  for(const x of [...meats,'sausage'])if(r.items[x]){const n=plan.filter(s=>recipeById[s.recipe].items[x]).length;if(n>=3)q+=(n-2)*12000;}
   if(!main&&(r.items.egg||r.items.cheese||r.items.yogurt||r.items.milk))q-=2500;
   // Usual split for adults: breakfast ~25 %, lunch ~35-40 % (the main meal of the
   // day in Serbia), dinner ~25-30 % and lighter. About 2 000 kcal a day.

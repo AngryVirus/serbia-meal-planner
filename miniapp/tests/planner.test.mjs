@@ -199,3 +199,9 @@ test('one-shop mode buys in the shop the person picked',()=>{
  assert(q.lines.filter(l=>l.offer).every(l=>l.offer.source==='lidl'));
  assert(pricePlan(plan,{...p,store:'auto'},{offers},today).lines.filter(l=>l.offer).every(l=>l.offer.source==='maxi'));
 });
+test('ready-to-eat cold cuts count as sausage; raw sausages, frankfurters and raw cuts do not',()=>{
+ for(const [name,amount] of [['Pariska kobasica MK30 350g',350],['Praška šunka, narezak MK18 100g',100],['Mortadella Bologna MK10 150g',150],['Posebne salame MK16 200g',200],['Suva pečenica narezak MK24 100g',100],['NAREZAK MESNI K PLUS 150G',150]])
+  assert.deepEqual(classify({name}),{ingredient:'sausage',amount},name);
+ for(const name of ['SVEZA DOMACA KOBASICA JOKIC','Pileća viršla MK20 500g','Carnex pašteta sa šunkom MK14 75g','Čajni kolutići MK12 800g','JUN. BUT B/K "BELA PECENICA"','SMRZNUTI CURECI MEDALJONI SA CURECOM SUNKOM 1KG','DIVACKA GRIL KOBASICA VAKUUM','ARO SVINJSKA PEČENICA'])
+  assert.notEqual(classify({name,unit:'kg'})?.ingredient,'sausage',name);
+});
