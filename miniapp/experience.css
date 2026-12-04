@@ -156,3 +156,14 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .fresh-split{display:block;margin-top:6px;padding:6px 10px;border-radius:10px;background:#eef4fb;color:#2f5a8a;font-size:13px;line-height:1.35}
 .store-pick-title{display:block;margin:16px 0 8px}.store-pick{flex-wrap:wrap}.store-line{margin-top:6px}.store-line .text-button{padding:0}
 .quiz-subtitle{margin:28px 0 4px;font-size:20px}
+.meal-card[data-open-recipe]{cursor:pointer}
+.meal-title{all:unset;cursor:pointer;font:inherit;color:inherit}
+.meal-title:focus-visible{outline:2px solid #2f6ea5;outline-offset:3px;border-radius:6px}
+.auto-swap{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0 16px}
+.auto-swap svg{width:18px;height:18px}
+.with-icon{display:inline-flex;align-items:center;gap:6px}
+.with-icon svg{width:16px;height:16px}
+.favorite-detail{margin:4px 0 14px;padding:6px 0}
+.favorite-detail:focus:not(:focus-visible){outline:none}
+/* Plain text, not a link or button: it only says how the dish is cooked. */
+.recipe-methods{color:var(--muted);font-weight:400}
