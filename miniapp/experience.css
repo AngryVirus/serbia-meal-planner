@@ -232,3 +232,8 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .taste-hint{margin-bottom:8px}.taste-photo{aspect-ratio:auto;height:clamp(130px,calc(100svh - 600px),280px)}
 .taste-actions.taste-dock{max-width:none;margin:0 0 4px}.quiz-dock .taste-dock+.text-button{min-height:36px;padding:6px}.taste-stack{margin-bottom:12px}
 .taste-photo{height:clamp(110px,calc(100svh - 625px),300px)}
+.text-button.favorite-detail{display:inline-flex;align-items:center;gap:8px;margin:6px 0 16px;padding:10px 18px 10px 14px;min-height:44px;border-radius:999px;border:1.5px solid #ecd6d3;background:#fff;color:#8f3442;font-size:.9375rem;font-weight:700;text-decoration:none;box-shadow:0 3px 10px #162d430d;transition:background .15s,border-color .15s,transform .12s}
+.text-button.favorite-detail svg{width:20px;height:20px;fill:none;stroke:#c65764;stroke-width:2}
+.text-button.favorite-detail[aria-pressed=true]{background:#fbe8e9;border-color:#e7b9bd;color:#a63f50}
+.text-button.favorite-detail[aria-pressed=true] svg{fill:#c65764;stroke:#c65764}
+.text-button.favorite-detail:active{transform:scale(.96)}
