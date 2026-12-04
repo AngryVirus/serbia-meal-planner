@@ -1,0 +1,11 @@
+Pictures for the "Кухня" step (5). One picture per cooking method.
+Save each image as miniapp/assets/kitchen/<key>.webp (Claude cuts, cleans and installs them).
+
+Common style (put at the start of every request):
+Realistic photo of home cookware, three-quarter view from slightly above, centered, on a fully transparent background (PNG), square 1024×1024, soft natural daylight, gentle soft shadow under the object only, no table, no hands, no text, no labels, no brand names, no logos. The object fills about 75% of the image and is easy to recognise even when shown very small. Same style as a photo of a white ceramic plate with mashed potatoes, chicken and salad.
+
+1 fry    Жарить        — a black frying pan with a wooden handle, golden potato slices sizzling in a little oil, a light wisp of steam
+2 bake   Запекать      — a white ceramic baking dish with a golden baked potato and vegetable casserole, a light wisp of steam
+3 boil   Варить        — a stainless steel saucepan with two handles, water gently boiling with a few bubbles, steam rising
+4 stew   Тушить        — a cast iron casserole pot with its lid slightly lifted, a thick vegetable stew visible inside, a light wisp of steam
+5 raw    Без готовки   — a white ceramic plate with a fresh salad of sliced tomato, cucumber and green leaves, nothing cooked
