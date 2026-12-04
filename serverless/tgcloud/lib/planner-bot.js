@@ -5,6 +5,7 @@ import { decodeShopList } from './shop-code.js';
 import { MEAL_PLANNER_URL } from './links.js';
 import { recordActivity, usageStats, statsText } from './stats.js';
 import { applyBotProfile } from './bot-profile.js';
+import { handleOwnerBroadcast, turnAdsOff, markReachable, NO_ADS } from './broadcast.js';
 import { REMIND_ON, REMIND_OFF, setReminder, reminderActive, reminderButton, withReminderButton } from './reminders.js';
 
 export { MEAL_PLANNER_URL };
@@ -84,6 +85,7 @@ export async function handlePlannerUpdate(update, { db, api }) {
   const start0 = !cb && typeof msg.text === 'string' ? msg.text.match(/^\/start ([LN][A-Za-z0-9_-]+)$/) : null;
   const items0 = start0 ? decodeShopList(start0[1]) : null;
   try { await recordActivity(db, uid, { list: Boolean(items0?.length) }); } catch {}
+  try { await markReachable(db, uid); } catch {}
   if (cb && /^t\d{1,2}$/.test(cb.data || '')) {
     const next = toggleListItem(cb.message?.reply_markup, cb.data);
     try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
@@ -101,6 +103,14 @@ export async function handlePlannerUpdate(update, { db, api }) {
     } else if (markup && api.editMessageReplyMarkup) { try { await api.editMessageReplyMarkup({ chat_id: uid, message_id: cb.message.message_id, reply_markup: markup }); } catch {} }
     return;
   }
+  if (cb && cb.data === NO_ADS) {
+    await turnAdsOff(db, uid);
+    try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: 'Готово: рекламу больше присылать не будем. Важные новости приложения будут приходить.', show_alert: true }); } catch {}
+    const rows = (cb.message?.reply_markup?.inline_keyboard || []).map(row => row.filter(b => b.callback_data !== NO_ADS)).filter(row => row.length);
+    if (api.editMessageReplyMarkup) { try { await api.editMessageReplyMarkup({ chat_id: uid, message_id: cb.message.message_id, reply_markup: { inline_keyboard: rows } }); } catch {} }
+    return;
+  }
+  if (uid === OWNER_ID && await handleOwnerBroadcast({ db, api, msg: cb ? null : msg, cb, ownerId: OWNER_ID })) return;
   if (cb) {
     try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
   }

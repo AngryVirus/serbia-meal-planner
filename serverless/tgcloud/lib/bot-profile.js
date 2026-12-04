@@ -21,6 +21,8 @@ export const COMMANDS = [
 export const OWNER_COMMANDS = [
   ...COMMANDS,
   { command: 'stats', description: 'Статистика бота' },
+  { command: 'post', description: 'Объявление всем пользователям' },
+  { command: 'ad', description: 'Рекламная рассылка' },
   { command: 'set_profile', description: 'Обновить описание и меню бота' },
 ];
 

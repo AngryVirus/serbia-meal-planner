@@ -12,14 +12,19 @@ export const USER_DATA_TABLES = [
   'sd_locks',
   'mp_reminders',
   'mp_activity',
+  'mp_prefs',
+  'mp_posts',
+  'mp_owner_state',
 ];
 
 import { ensureReminderTable } from './reminders.js';
 import { ensureActivityTable } from './stats.js';
+import { ensureBroadcastTables } from './broadcast.js';
 
 export async function wipeUserData(db) {
   await ensureReminderTable(db);
   await ensureActivityTable(db);
+  await ensureBroadcastTables(db);
   // Tables of the old deals bot may already be gone: skip those, clear the rest.
   const cleared = [];
   for (const table of USER_DATA_TABLES) {

@@ -223,6 +223,6 @@ test('wipe skips tables that no longer exist', async () => {
   const cleared = [];
   const db = { run: async sql => { const m = sql.match(/^DELETE FROM (\w+)/); if (!m) return; if (m[1].startsWith('sd_')) throw Error('SQLITE_ERROR: no such table: ' + m[1]); cleared.push(m[1]); } };
   const result = await wipeUserData(db);
-  assert.deepEqual(result, ['mp_reminders', 'mp_activity']);
-  assert.deepEqual(cleared, ['mp_reminders', 'mp_activity']);
+  assert.deepEqual(result, ['mp_reminders', 'mp_activity', 'mp_prefs', 'mp_posts', 'mp_owner_state']);
+  assert.deepEqual(cleared, ['mp_reminders', 'mp_activity', 'mp_prefs', 'mp_posts', 'mp_owner_state']);
 });
