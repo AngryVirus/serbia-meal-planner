@@ -1,7 +1,7 @@
 import {stores} from './stores.js';
 import {ingredients,recipes,recipeById,defaults,cookingMethods,dishKind,mealType,mealOrder} from './recipes.js';
 export {dishKind,mealType,mealOrder};
-import {recipeKcal} from './nutrition.js';
+import {recipeKcal,recipeProtein} from './nutrition.js';
 export const money=cents=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(cents/100)+' RSD';
 export function day(now=new Date()) {return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Belgrade',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function currentPrice(o,today=day()) {
@@ -21,15 +21,17 @@ export function normalizeProfile(input={}){
  p.methods=Array.isArray(p.methods)?Object.keys(cookingMethods).filter(k=>p.methods.includes(k)):Object.keys(cookingMethods);
  p.shopping=p.shopping==='single'?'single':'multiple';
  p.quality=['cheap','middle','better'].includes(p.quality)?p.quality:'auto';
+ p.store=p.stores.includes(p.store)?p.store:'auto';
  const ids=v=>Array.isArray(v)?[...new Set(v.filter(id=>recipeById[id]))]:[];
  p.likes=ids(p.likes);p.dislikes=ids(p.dislikes).filter(id=>!p.likes.includes(id));
  p.pantry=Object.fromEntries(Object.entries(p.pantry||{}).filter(([k,v])=>ingredients[k]&&Number.isFinite(+v)&&+v>0).map(([k,v])=>[k,Math.min(100000,+v)]));
  return p;
 }
+// Not liking fish means no tuna either: it is fish too.
 export function allowed(r,p){
  // Snacks skip the cooking-method and time limits: they are an apple or a yogurt.
  return (r.meal==='snack'||r.methods.every(m=>(p.methods||defaults.methods).includes(m))&&r.minutes<=p.maxMinutes)&&Object.keys(r.items).every(k=>{
-  const i=ingredients[k];return !(p.excluded||[]).includes(k)&&!i.allergens?.some(a=>p.allergens.includes(a))&&(p.diet==='any'||!i.animal)&&(p.diet!=='vegan'||(!i.vegetarian&&!i.allergens?.some(a=>['milk','egg'].includes(a))));
+  const i=ingredients[k],ex=p.excluded||[];return !ex.includes(k)&&!(k==='tuna'&&ex.includes('fish'))&&!i.allergens?.some(a=>p.allergens.includes(a))&&(p.diet==='any'||!i.animal)&&(p.diet!=='vegan'||(!i.vegetarian&&!i.allergens?.some(a=>['milk','egg'].includes(a))));
  });
 }
 export const portions=p=>p.adults+p.children*0.65;
@@ -81,12 +83,25 @@ export function createPricer(catalog,p,today=day()){
  function basket(totals,store=null){const lines=Object.entries(totals).map(([k,n])=>line(k,n,store));return {lines,total:lines.reduce((s,l)=>s+(l.cost||0),0),missing:lines.filter(l=>l.need&&l.cost===null).length,store};}
  return totals=>{
   if(p.shopping!=='single')return basket(totals);
-  const choices=stores.map(s=>basket(totals,s)).sort((a,b)=>a.missing-b.missing||a.total-b.total);
+  // One shop: the one the person picked, or else the one where the week is cheapest.
+  const own=p.store!=='auto'?stores.filter(s=>s.startsWith(p.store+'|')):[];
+  const choices=(own.length?own:stores).map(s=>basket(totals,s)).sort((a,b)=>a.missing-b.missing||a.total-b.total);
   return choices[0]||basket(totals);
  };
 }
 // With "auto" the middle shelf is used while the week fits the budget; when it
 // does not, the cheapest products are taken so the menu itself need not shrink.
+// How filling a plan is: meat or fish at lunch and dinner (for omnivores) and
+// grams of protein missing from each meal's target.
+const meatKeys=['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna'];
+export function fullness(plan,p){
+ let f=0;for(const s of plan){const r=recipeById[s.recipe];if(!r)continue;const type=mealType(s.meal);if(type==='snack')continue;
+  if(p.diet==='any'&&type==='main'&&meatKeys.some(k=>r.items[k]))f+=1;
+  f-=Math.max(0,(s.meal==='breakfast'?18:28)-recipeProtein(r)-(s.side?recipeProtein(recipeById[s.side]):0))/15;}
+ return f;
+}
+// With "auto" the plan was built on the shelf that suits it best; tell which by
+// checking whether the middle shelf fits the budget and keeps the plate as full.
 export function tierFor(plan,profile,catalog,today=day()){
  const p=normalizeProfile(profile);if(p.quality!=='auto')return p.quality;
  const mid=createPricer(catalog,{...p,tier:'middle'},today)(demands(plan,p));
@@ -105,9 +120,14 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  const p=normalizeProfile(profile);
  // "auto": build the week on middle-shelf prices; if that does not fit the
  // budget, build it again on the cheapest ones rather than cut the menu.
+ // The middle shelf is kept only when it does not make the menu poorer (less
+ // meat for omnivores, less protein); a full plate matters more than the shelf.
  if(p.quality==='auto'&&!p.tier&&p.stores.length&&p.methods.length&&p.meals.length){
-  const mid=generatePlan({...p,tier:'middle'},catalog,seed,today);
-  return tierFor(mid,p,catalog,today)==='middle'?mid:generatePlan({...p,tier:'cheap'},catalog,seed,today);
+  const mid=generatePlan({...p,tier:'middle'},catalog,seed,today),fits=tierFor(mid,p,catalog,today)==='middle';
+  const mains=mid.filter(s=>mealType(s.meal)==='main'),meatless=p.diet==='any'?mains.filter(s=>!meatKeys.some(k=>recipeById[s.recipe].items[k])).length:0;
+  if(fits&&meatless<=2)return mid;
+  const cheap=generatePlan({...p,tier:'cheap'},catalog,seed,today);
+  return fits&&fullness(mid,p)>=fullness(cheap,p)-1?mid:cheap;
  }
  if(!p.stores.length)throw Error('Выберите хотя бы один магазин.');
  if(!p.methods.length)throw Error('Выберите хотя бы один способ приготовления.');
@@ -129,10 +149,20 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   if(mealType(meal)==='snack')return Math.max(0,120-k,k-350)*40+(plan.some(s=>s.day===d&&s.recipe===r.id)?50000:0);
   if(main&&!protein.some(x=>r.items[x]))q+=15000;
   if(main&&p.diet==='any'&&meats.some(x=>r.items[x]))q-=6000;
+  // Satiety: a meal short of protein leaves people hungry an hour later.
+  // Aim for about 18 g at breakfast and 28-30 g at lunch and dinner.
+  q+=Math.max(0,(meal==='breakfast'?18:meal==='lunch'?30:28)-recipeProtein(r))*900;
+  // Omnivores expect meat or fish most days: lunch or dinner without it costs
+  // extra, and a day that reaches dinner with no meat at all costs a lot more.
+  if(p.diet==='any'&&main&&!meats.some(x=>r.items[x])){q+=9000;if(meal==='dinner'&&!plan.some(s=>s.day===d&&meats.some(x=>recipeById[s.recipe].items[x])))q+=20000;}
+  if(p.diet==='any'&&meal==='breakfast'&&meats.some(x=>r.items[x]))q-=3000;
+  // Not chicken every day: each kind of meat or fish is welcome two or three
+  // times a week, after that another kind is preferred.
+  for(const x of meats)if(r.items[x]){const n=plan.filter(s=>recipeById[s.recipe].items[x]).length;if(n>=3)q+=(n-2)*12000;}
   if(!main&&(r.items.egg||r.items.cheese||r.items.yogurt||r.items.milk))q-=2500;
   // Usual split for adults: breakfast ~25 %, lunch ~35-40 % (the main meal of the
   // day in Serbia), dinner ~25-30 % and lighter. About 2 000 kcal a day.
-  const [lo,hi]=meal==='breakfast'?[400,650]:meal==='lunch'?[550,900]:[450,700];q+=Math.max(0,lo-k,k-hi)*40;
+  const [lo,hi]=meal==='breakfast'?[450,750]:meal==='lunch'?[650,1000]:[600,900];q+=Math.max(0,lo-k,k-hi)*40;
   const kind=dishKind(r);
   if(main&&kind==='salad')q+=25000;
   if(main&&kind==='soup'&&meal==='dinner')q+=8000;
@@ -189,7 +219,7 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
    // An extra next to the main dish: soup at lunch, salad at dinner, a small
    // sandwich with a light breakfast. Skipped when the budget is already tight.
    const mainKind=dishKind(choice.r),dayKcal=plan.filter(s=>s.day===d).reduce((n,s)=>n+recipeKcal(recipeById[s.recipe])+(s.side?recipeKcal(recipeById[s.side]):0),0)+recipeKcal(choice.r),
-    wanted=dayKcal>=1950||mealType(meal)==='snack'?[]:meal==='breakfast'?(recipeKcal(choice.r)<400&&mainKind!=='bread'?['bread']:[]):[...(meal==='lunch'?['soup','salad']:dayKcal<1800?['salad']:[]),...(dayKcal<1700?['bread']:[])].filter(k=>k!==mainKind);
+    wanted=dayKcal>=2400||mealType(meal)==='snack'?[]:meal==='breakfast'?(recipeKcal(choice.r)<500&&mainKind!=='bread'?['bread']:[]):[...(meal==='lunch'?['soup','salad']:dayKcal<2200?['salad']:[]),...(dayKcal<2050?['bread']:[])].filter(k=>k!==mainKind);
    let side=null;
    for(const kind of wanted){
     for(const r of sides[meal==='breakfast'||kind==='bread'?'breakfast':'main']){

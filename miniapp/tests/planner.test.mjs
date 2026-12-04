@@ -188,3 +188,14 @@ test('product shelf: cheap costs least, better most, auto falls back to cheap wh
  assert.equal(pricePlan(plan,{...p,quality:'auto',budget:100000},{offers},today).tier,'middle');
  assert.equal(pricePlan(plan,{...p,quality:'auto',budget:500},{offers},today).tier,'cheap');
 });
+test('disliking fish also keeps tuna out of the menu',()=>{
+ const p=normalizeProfile({...defaults,excluded:['fish']});
+ assert(!recipes.filter(r=>r.items.tuna).some(r=>allowed(r,p)));
+});
+test('one-shop mode buys in the shop the person picked',()=>{
+ const offers=['lidl','maxi'].flatMap((source,i)=>Object.keys(ingredients).map(k=>({id:source+k,ingredient:k,amount:1000,source,format:source,regular:source==='lidl'?2000:1000,date:today,name:k})));
+ const p=normalizeProfile({...defaults,stores:['lidl','maxi'],shopping:'single',store:'lidl'});
+ const plan=generatePlan(p,{offers},0,today),q=pricePlan(plan,p,{offers},today);
+ assert(q.lines.filter(l=>l.offer).every(l=>l.offer.source==='lidl'));
+ assert(pricePlan(plan,{...p,store:'auto'},{offers},today).lines.filter(l=>l.offer).every(l=>l.offer.source==='maxi'));
+});

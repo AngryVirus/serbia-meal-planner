@@ -154,3 +154,5 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .sample-min small{display:block;font-size:.6875rem;font-weight:500;color:var(--muted);text-align:right}
 
 .fresh-split{display:block;margin-top:6px;padding:6px 10px;border-radius:10px;background:#eef4fb;color:#2f5a8a;font-size:13px;line-height:1.35}
+.store-pick-title{display:block;margin:16px 0 8px}.store-pick{flex-wrap:wrap}.store-line{margin-top:6px}.store-line .text-button{padding:0}
+.quiz-subtitle{margin:28px 0 4px;font-size:20px}
