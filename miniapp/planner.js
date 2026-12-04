@@ -101,12 +101,15 @@ export function fullness(plan,p){
   f-=Math.max(0,(s.meal==='breakfast'?18:28)-recipeProtein(r)-(s.side?recipeProtein(recipeById[s.side]):0))/15;}
  return f;
 }
-// With "auto" the plan was built on the shelf that suits it best; tell which by
-// checking whether the middle shelf fits the budget and keeps the plate as full.
+// Shelves from the one asked for down to the cheapest. "auto" starts at the middle one.
+const shelves=['better','middle','cheap'],shelfOrder=p=>shelves.slice(shelves.indexOf(p.quality==='auto'?'middle':p.quality));
+const fitsShelf=(plan,p,catalog,t,today)=>{const b=createPricer(catalog,{...p,tier:t},today)(demands(plan,p),null);return b.missing===0&&b.total<=p.budget*100;};
+// The shelf a plan is priced on: the one asked for while the week fits the
+// budget there, otherwise the next cheaper one.
 export function tierFor(plan,profile,catalog,today=day()){
- const p=normalizeProfile(profile);if(p.quality!=='auto')return p.quality;
- const mid=createPricer(catalog,{...p,tier:'middle'},today)(demands(plan,p),null);
- return mid.missing===0&&mid.total<=p.budget*100?'middle':'cheap';
+ const p=normalizeProfile(profile),order=shelfOrder(p);
+ for(const t of order.slice(0,-1))if(fitsShelf(plan,p,catalog,t,today))return t;
+ return order.at(-1);
 }
 // The menu is built on the best mix of the person's shops. In the shopping list
 // they may pick one of those shops: the list is then priced there, and `base`
@@ -123,16 +126,16 @@ export function mealAvailability(profile){
 }
 export function generatePlan(profile,catalog,seed=0,today=day()){
  const p=normalizeProfile(profile);
- // "auto": build the week on middle-shelf prices; if that does not fit the
- // budget, build it again on the cheapest ones rather than cut the menu.
- // The middle shelf is kept only when it does not make the menu poorer (less
- // meat for omnivores, less protein); a full plate matters more than the shelf.
- if(p.quality==='auto'&&!p.tier&&p.stores.length&&p.methods.length&&p.meals.length){
-  const mid=generatePlan({...p,tier:'middle'},catalog,seed,today),fits=tierFor(mid,p,catalog,today)==='middle';
-  const mains=mid.filter(s=>mealType(s.meal)==='main'),meatless=p.diet==='any'?mains.filter(s=>!meatKeys.some(k=>recipeById[s.recipe].items[k])).length:0;
-  if(fits&&meatless<=2)return mid;
-  const cheap=generatePlan({...p,tier:'cheap'},catalog,seed,today);
-  return fits&&fullness(mid,p)>=fullness(cheap,p)-1?mid:cheap;
+ // Build the week on the shelf asked for ("auto": the middle one). When it does
+ // not fit the budget, or leaves omnivores without meat on several days, build
+ // it again a shelf cheaper: a full plate matters more than the shelf. The
+ // menu and shopping list then say which shelf was used and why.
+ if(!p.tier&&p.stores.length&&p.methods.length&&p.meals.length){
+  const meatless=plan=>p.diet==='any'?plan.filter(s=>mealType(s.meal)==='main'&&!meatKeys.some(k=>recipeById[s.recipe].items[k])).length:0;
+  const built=[];
+  for(const t of shelfOrder(p)){const plan=generatePlan({...p,tier:t},catalog,seed,today),fits=fitsShelf(plan,p,catalog,t,today);built.push({plan,fits});if(fits&&meatless(plan)<=2)return plan;}
+  const last=built.at(-1).plan,ok=built.find(x=>x.fits&&fullness(x.plan,p)>=fullness(last,p)-1);
+  return (ok||built.at(-1)).plan;
  }
  if(!p.stores.length)throw Error('Выберите хотя бы один магазин.');
  if(!p.methods.length)throw Error('Выберите хотя бы один способ приготовления.');
@@ -292,7 +295,7 @@ export function spreadMeat(plan){
 }
 export function replacement(plan,index,profile,catalog,today=day()){
  const p=normalizeProfile(profile),slot=plan[index];if(!slot)return null;
- const candidates=recipes.filter(r=>r.id!==slot.recipe&&r.meal===mealType(slot.meal)&&allowed(r,p));
+ const candidates=recipes.filter(r=>r.id!==slot.recipe&&r.meal===mealType(slot.meal)&&!r.side&&allowed(r,p));
  const ranked=candidates.map(r=>{const next=swapIn(plan,index,r.id),q=pricePlan(next,p,catalog,today);return {next,score:q.missing*1e9+Math.max(0,q.total-p.budget*100)*100+q.total+plan.filter(s=>s.recipe===r.id).length*30000};}).sort((a,b)=>a.score-b.score);
  return ranked[0]?.next||null;
 }

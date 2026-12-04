@@ -253,3 +253,7 @@ test('vegetarian and vegan menus use only products their diet allows',()=>{
  for(const diet of ['vegetarian','vegan']){const p=normalizeProfile({...defaults,diet});const plan=generatePlan(p,catalog,0,today);
   for(const s of plan)for(const id of [s.recipe,s.side].filter(Boolean))for(const k of Object.keys(recipeById[id].items)){const i=ingredients[k];assert(!i.animal,diet+' '+id+' '+k);if(diet==='vegan')assert(!i.vegetarian&&!i.allergens?.some(a=>a==='milk'||a==='egg'),id+' '+k);}}
 });
+test('automatic replacement never puts a side dish (salad, soup) in place of a meal',()=>{
+ const p=normalizeProfile(defaults),plan=generatePlan(p,catalog,0,today);
+ for(const i of [0,1,2,5]){const next=replacement(plan,i,p,catalog,today);if(next)assert(!recipeById[next[i].recipe].side,next[i].recipe);}
+});
