@@ -205,3 +205,14 @@ test('ready-to-eat cold cuts count as sausage; raw sausages, frankfurters and ra
  for(const name of ['SVEZA DOMACA KOBASICA JOKIC','Pileća viršla MK20 500g','Carnex pašteta sa šunkom MK14 75g','Čajni kolutići MK12 800g','JUN. BUT B/K "BELA PECENICA"','SMRZNUTI CURECI MEDALJONI SA CURECOM SUNKOM 1KG','DIVACKA GRIL KOBASICA VAKUUM','ARO SVINJSKA PEČENICA'])
   assert.notEqual(classify({name,unit:'kg'})?.ingredient,'sausage',name);
 });
+test('cooking every other day: lunch and dinner come back the next day and change together',async()=>{
+ const {partner,replacementOptions,mealType}=await import('../planner.js');
+ const p={...defaults,budget:7000,adults:2,cooking:'twice'},plan=generatePlan(p,catalog,0,today);
+ for(const s of plan.filter(s=>s.leftover)){const prev=plan.find(x=>x.day===s.day-1&&x.meal===s.meal);assert.equal(s.recipe,prev.recipe);assert.equal(s.day%2,1);}
+ assert(plan.some(s=>s.leftover),'some meals are leftovers');
+ assert(plan.filter(s=>s.leftover).every(s=>mealType(s.meal)==='main'),'breakfast is made fresh');
+ const i=plan.findIndex(s=>s.leftover),j=partner(plan,i);assert(j>=0);assert.equal(partner(plan,j),i);
+ const opt=replacementOptions(plan,j,p,catalog,today).find(o=>!o.missing&&!o.sameDay);
+ const next=replaceWith(plan,j,opt.id,p);assert.equal(next[i].recipe,opt.id);assert.equal(next[j].recipe,opt.id);
+ const daily=generatePlan({...p,cooking:'daily'},catalog,0,today);assert(!daily.some(s=>s.leftover));
+});

@@ -22,6 +22,8 @@ export function normalizeProfile(input={}){
  p.shopping=p.shopping==='single'?'single':'multiple';
  p.quality=['cheap','middle','better'].includes(p.quality)?p.quality:'auto';
  p.store=p.stores.includes(p.store)?p.store:'auto';
+ // "twice": lunch and dinner are cooked for two days, the second day eats what is left.
+ p.cooking=p.cooking==='twice'?'twice':'daily';
  const ids=v=>Array.isArray(v)?[...new Set(v.filter(id=>recipeById[id]))]:[];
  p.likes=ids(p.likes);p.dislikes=ids(p.dislikes).filter(id=>!p.likes.includes(id));
  p.pantry=Object.fromEntries(Object.entries(p.pantry||{}).filter(([k,v])=>ingredients[k]&&Number.isFinite(+v)&&+v>0).map(([k,v])=>[k,Math.min(100000,+v)]));
@@ -159,13 +161,17 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   if(p.diet==='any'&&meal==='breakfast'&&[...meats,'sausage'].some(x=>r.items[x]))q-=7000;
   // Not chicken every day: each kind of meat or fish is welcome two or three
   // times a week, after that another kind is preferred.
-  for(const x of [...meats,'sausage'])if(r.items[x]){const n=plan.filter(s=>recipeById[s.recipe].items[x]).length;if(n>=3)q+=(n-2)*12000;}
+  // Cooking for two days: today's lunch and dinner both come back tomorrow, so count them twice.
+  const twice=p.cooking==='twice'&&main&&d%2===0&&d+1<p.days;
+  for(const x of [...meats,'sausage'])if(r.items[x]){const n=plan.filter(s=>recipeById[s.recipe].items[x]).length+(twice?plan.filter(s=>s.day===d&&mealType(s.meal)==='main'&&recipeById[s.recipe].items[x]).length+1:0);if(n>=3)q+=(n-2)*12000;}
   if(!main&&(r.items.egg||r.items.cheese||r.items.yogurt||r.items.milk))q-=2500;
   // Usual split for adults: breakfast ~25 %, lunch ~35-40 % (the main meal of the
   // day in Serbia), dinner ~25-30 % and lighter. About 2 000 kcal a day.
   const [lo,hi]=meal==='breakfast'?[450,750]:meal==='lunch'?[650,1000]:[600,900];q+=Math.max(0,lo-k,k-hi)*40;
   // The whole day stays near a normal intake: past 2 500 kcal costs extra.
-  {const day=plan.filter(s=>s.day===d).reduce((n,s)=>n+recipeKcal(recipeById[s.recipe])+(s.side?recipeKcal(recipeById[s.side]):0),0)+k;q+=Math.max(0,day-2500)*150;}
+  // With cooking for two days, yesterday's lunch and dinner are already known for today.
+  {const ahead=p.cooking==='twice'&&d%2===1?plan.filter(s=>s.day===d-1&&mealType(s.meal)==='main'&&!plan.some(x=>x.day===d&&x.meal===s.meal)):[];
+   const day=[...plan.filter(s=>s.day===d),...ahead].reduce((n,s)=>n+recipeKcal(recipeById[s.recipe])+(s.side?recipeKcal(recipeById[s.side]):0),0)+k;q+=Math.max(0,day-2500)*150;}
   const kind=dishKind(r);
   if(main&&kind==='salad')q+=25000;
   if(main&&kind==='soup'&&meal==='dinner')q+=8000;
@@ -197,6 +203,11 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   let plan=[],uses={},totals={};
   let qualitySum=0;
   for(let d=0;d<p.days;d++)for(const meal of p.meals){
+   // Cooking for two days: yesterday's lunch or dinner comes back, nothing new to cook.
+   const cooked=p.cooking==='twice'&&mealType(meal)==='main'&&d%2===1&&plan.find(s=>s.day===d-1&&s.meal===meal);
+   if(cooked){const slot={day:d,meal,recipe:cooked.recipe,leftover:true};if(cooked.side)slot.side=cooked.side;
+    for(const id of [cooked.recipe,cooked.side])if(id){uses[id]=(uses[id]||0)+1;for(const [k,v] of Object.entries(recipeById[id].items))totals[k]=(totals[k]||0)+Math.ceil(v*portions(p));}
+    plan.push(slot);continue;}
    const at=d*p.meals.length+p.meals.indexOf(meal),pace=budget*0.85*(at+1)/slots;
    const all=filling[mealType(meal)],today=id=>plan.some(s=>s.day===d&&(s.recipe===id||s.side===id));
    // Never the same dish twice a day, and no more than `cap` times a week.
@@ -221,7 +232,8 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
    const slot={day:d,meal,recipe:choice.r.id};
    // An extra next to the main dish: soup at lunch, salad at dinner, a small
    // sandwich with a light breakfast. Skipped when the budget is already tight.
-   const mainKind=dishKind(choice.r),dayKcal=plan.filter(s=>s.day===d).reduce((n,s)=>n+recipeKcal(recipeById[s.recipe])+(s.side?recipeKcal(recipeById[s.side]):0),0)+recipeKcal(choice.r),
+   const ahead=p.cooking==='twice'&&d%2===1?plan.filter(s=>s.day===d-1&&mealType(s.meal)==='main'&&!plan.some(x=>x.day===d&&x.meal===s.meal)):[];
+   const mainKind=dishKind(choice.r),dayKcal=[...plan.filter(s=>s.day===d),...ahead].reduce((n,s)=>n+recipeKcal(recipeById[s.recipe])+(s.side?recipeKcal(recipeById[s.side]):0),0)+recipeKcal(choice.r),
     wanted=dayKcal>=2400||mealType(meal)==='snack'?[]:meal==='breakfast'?(recipeKcal(choice.r)<500&&mainKind!=='bread'?['bread']:[]):[...(meal==='lunch'?['soup','salad']:dayKcal<2200?['salad']:[]),...(dayKcal<2050?['bread']:[])].filter(k=>k!==mainKind);
    let side=null;
    for(const kind of wanted){
@@ -247,13 +259,20 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
 export function replacement(plan,index,profile,catalog,today=day()){
  const p=normalizeProfile(profile),slot=plan[index];if(!slot)return null;
  const candidates=recipes.filter(r=>r.id!==slot.recipe&&r.meal===mealType(slot.meal)&&allowed(r,p));
- const ranked=candidates.map(r=>{const next=plan.map((s,i)=>i===index?{...s,recipe:r.id}:s),q=pricePlan(next,p,catalog,today);return {next,score:q.missing*1e9+Math.max(0,q.total-p.budget*100)*100+q.total+plan.filter(s=>s.recipe===r.id).length*30000};}).sort((a,b)=>a.score-b.score);
+ const ranked=candidates.map(r=>{const next=swapIn(plan,index,r.id),q=pricePlan(next,p,catalog,today);return {next,score:q.missing*1e9+Math.max(0,q.total-p.budget*100)*100+q.total+plan.filter(s=>s.recipe===r.id).length*30000};}).sort((a,b)=>a.score-b.score);
  return ranked[0]?.next||null;
 }
+// The other day of a dish cooked for two days (or -1).
+export function partner(plan,index){
+ const slot=plan[index];if(!slot)return -1;
+ return plan.findIndex(s=>s.meal===slot.meal&&(slot.leftover?s.day===slot.day-1&&!s.leftover:s.day===slot.day+1&&s.leftover));
+}
+// Put a dish in a slot; a dish cooked for two days changes on both days.
+const swapIn=(plan,index,recipeId)=>{const j=partner(plan,index);return plan.map((s,i)=>i===index||i===j?{...s,recipe:recipeId}:s);};
 export function replaceWith(plan,index,recipeId,profile){
  const p=normalizeProfile(profile),slot=plan[index],r=recipeById[recipeId];
  if(!slot||!r||r.side||!allowed(r,p)||r.meal!==mealType(slot.meal))return null;
- return plan.map((s,i)=>i===index?{...s,recipe:recipeId}:s);
+ return swapIn(plan,index,recipeId);
 }
 export function shoppingText(quote){return quote.lines.filter(l=>l.need>0).map(l=>`${ingredients[l.key].name}: ${l.need} ${ingredients[l.key].unit}${l.offer?` — ${l.offer.loose?"на развес":l.packs+" уп."} × ${l.offer.name} · ${l.offer.format} · ${money(l.cost)}`:' — цену уточнить'}`).join('\n');}
 
@@ -291,11 +310,11 @@ export function portionCost(r,units){let s=0;for(const [k,n] of Object.entries(r
 // Every possible swap for one slot with its effect on the shopping bill.
 export function replacementOptions(plan,index,profile,catalog,today=day()){
  const p=normalizeProfile(profile),slot=plan[index];if(!slot)return [];
- const pricer=createPricer(catalog,{...p,tier:tierFor(plan,p,catalog,today)},today),base=pricer(demands(plan,p));
+ const pricer=createPricer(catalog,{...p,tier:tierFor(plan,p,catalog,today)},today),base=pricer(demands(plan,p)),pair=partner(plan,index);
  // A side dish (a salad, a sandwich) is not a meal of its own.
  return recipes.filter(r=>r.id!==slot.recipe&&r.meal===mealType(slot.meal)&&!r.side&&allowed(r,p)).map(r=>{
-  const q=pricer(demands(plan.map((s,i)=>i===index?{...s,recipe:r.id}:s),p));
-  return {id:r.id,delta:q.total-base.total,over:Math.max(0,q.total-p.budget*100),missing:q.missing>base.missing,used:plan.some(s=>s.recipe===r.id||s.side===r.id),sameDay:plan.some((s,i)=>i!==index&&s.day===slot.day&&(s.recipe===r.id||s.side===r.id))};
+  const q=pricer(demands(swapIn(plan,index,r.id),p));
+  return {id:r.id,delta:q.total-base.total,over:Math.max(0,q.total-p.budget*100),missing:q.missing>base.missing,used:plan.some(s=>s.recipe===r.id||s.side===r.id),sameDay:plan.some((s,i)=>i!==index&&i!==pair&&(s.day===slot.day||pair>=0&&s.day===plan[pair].day)&&(s.recipe===r.id||s.side===r.id))};
  });
 }
 // One-tap swap: a dish of about the same price and size that is not already in
