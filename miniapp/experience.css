@@ -215,3 +215,8 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 @media(max-width:380px){.shopping-row{grid-template-columns:40px 22px minmax(0,1fr)}.shopping-art{width:40px;height:40px}.shopping-row .price{grid-column:3}}
 @media print{.shopping-art{display:none}.shopping-row{grid-template-columns:24px minmax(0,1fr) auto}}
 .photo-chip{padding:5px 14px 5px 6px}.emoji-chip .chip-photo{width:32px;height:32px;flex-shrink:0;display:grid;place-items:center}.chip-photo img,.chip-photo svg{width:100%;height:100%}
+.emoji-chips.excluded-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.emoji-chip.photo-chip{flex-direction:column;justify-content:flex-start;gap:6px;padding:10px 6px 12px;border-radius:16px;text-align:center;font-size:.75rem;line-height:1.3;font-weight:600;width:100%;position:relative;overflow-wrap:break-word;hyphens:manual}
+.emoji-chip.photo-chip .chip-photo{width:52px;height:52px}
+.emoji-chip.photo-chip[aria-pressed=true]::after{content:'✕';position:absolute;top:6px;right:7px;width:18px;height:18px;border-radius:50%;background:var(--primary);color:#fff;font-size:.625rem;display:grid;place-items:center}
+@media(max-width:350px){.emoji-chips.excluded-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
