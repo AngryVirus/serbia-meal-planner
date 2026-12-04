@@ -27,7 +27,7 @@ export function normalizeProfile(input={}){
  p.likes=ids(p.likes);p.dislikes=ids(p.dislikes).filter(id=>!p.likes.includes(id));
  p.pantry=Object.fromEntries(Object.entries(p.pantry||{}).filter(([k,v])=>ingredients[k]&&Number.isFinite(+v)&&+v>0).map(([k,v])=>[k,Math.min(100000,+v)]));
  // Dishes of the last menus, newest first: they come back less often.
- p.recent=Array.isArray(p.recent)?p.recent.slice(0,4).map(w=>Array.isArray(w)?[...new Set(w.filter(id=>recipeById[id]))]:[]):[];
+ p.recent=Array.isArray(p.recent)?p.recent.slice(0,8).map(w=>Array.isArray(w)?[...new Set(w.filter(id=>recipeById[id]))]:[]):[];
  // Left from last week's packs, by amount: only that much is not bought again.
  p.leftovers=Object.fromEntries(Object.entries(p.leftovers&&typeof p.leftovers==='object'?p.leftovers:{}).filter(([k,v])=>ingredients[k]&&!p.pantry[k]&&Number.isFinite(+v)&&+v>0).map(([k,v])=>[k,Math.min(100000,Math.round(+v))]));
  return p;
@@ -160,7 +160,7 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  const home=new Set([...Object.keys(p.pantry),...Object.keys(p.leftovers||{})]),basics=['salt','oil','onion'];
  const fromHome=r=>home.size?mainKeys(r).filter(k=>home.has(k)).length*6000+Object.keys(r.items).filter(k=>home.has(k)&&!basics.includes(k)).length*2000:0;
  // Last weeks' dishes step back: last week's most, a month ago no longer.
- const lately={};p.recent.forEach((w,i)=>{for(const id of w)lately[id]=Math.max(lately[id]||0,[30000,20000,11000,5000][i]);});
+ const lately={};p.recent.forEach((w,i)=>{for(const id of w)lately[id]=Math.max(lately[id]||0,[30000,24000,18000,13000,9000,6000,4000,2000][i]);});
  // Meat dishes step back half as much: there are fewer of them, and a meal without meat is worse than a repeat.
  const meatish=r=>['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna','sausage'].some(k=>r.items[k]);
  const taste=r=>(lately[r.id]||0)*(p.diet==='any'&&meatish(r)?0.45:1)-fromHome(r)+(p.likes.includes(r.id)?-30000:0)+(p.dislikes.includes(r.id)?3e7:0)+mainKeys(r).reduce((s,k)=>s+(likedKeys.has(k)?-8000:0)+(dislikedKeys.has(k)?8000:0),0);
@@ -176,7 +176,7 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   q+=Math.max(0,(meal==='breakfast'?18:meal==='lunch'?30:28)-recipeProtein(r))*900;
   // Omnivores expect meat or fish most days: lunch or dinner without it costs
   // extra, and a day that reaches dinner with no meat at all costs a lot more.
-  if(p.diet==='any'&&main&&!meats.some(x=>r.items[x])){q+=9000;if(meal==='dinner'&&!plan.some(s=>s.day===d&&meats.some(x=>recipeById[s.recipe].items[x])))q+=20000;}
+  if(p.diet==='any'&&main&&!meats.some(x=>r.items[x])){const meatToday=plan.some(s=>s.day===d&&mealType(s.meal)==='main'&&meats.some(x=>recipeById[s.recipe].items[x]));q+=meatToday?1500:9000;if(meal==='dinner'&&!meatToday)q+=20000;}
   // A sandwich with ham or a omelette with sausage now and then: omnivores expect it.
   if(p.diet==='any'&&meal==='breakfast'&&[...meats,'sausage'].some(x=>r.items[x]))q-=7000;
   // Not chicken every day: each kind of meat or fish is welcome two or three
@@ -243,7 +243,7 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
     const sameDay=plan.some(s=>s.day===d&&s.recipe===r.id)?80000:0;
     const qual=quality(r,meal,plan,d);
     const over=Object.entries(weeklyLimit).reduce((n,[k,lim])=>r.items[k]&&next[k]>lim*portions(p)*p.days/7?n+1:n,0)*90000;
-    const score=over+quote.missing*1e8+Math.max(0,quote.total-pace)*3+quote.total*0.15+repeat+sameDay+taste(r)+qual+(hash%13000);
+    const score=over+quote.missing*1e8+Math.max(0,quote.total-pace)*3+quote.total*0.15+repeat+sameDay+taste(r)+qual+(hash%22000);
     if(!choice||score<choice.score)choice={r,next,score,qual,missing:quote.missing,total:quote.total};
    }
    // A snack is the first thing to go when the money runs short.
