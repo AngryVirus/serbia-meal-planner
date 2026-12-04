@@ -192,3 +192,5 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .place-slot span{font-weight:600}
 .place-slot small{color:var(--muted)}
 .place-slot:disabled{opacity:.55;cursor:default}
+.over-budget{display:block;margin-top:3px;color:#c0392b;font-weight:600}
+.over-notice{background:#fdecea;border-color:#f3b8b0;color:#a5281b}

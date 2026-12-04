@@ -292,7 +292,7 @@ export function replacementOptions(plan,index,profile,catalog,today=day()){
  // A side dish (a salad, a sandwich) is not a meal of its own.
  return recipes.filter(r=>r.id!==slot.recipe&&r.meal===mealType(slot.meal)&&!r.side&&allowed(r,p)).map(r=>{
   const q=pricer(demands(plan.map((s,i)=>i===index?{...s,recipe:r.id}:s),p));
-  return {id:r.id,delta:q.total-base.total,missing:q.missing>base.missing,used:plan.some(s=>s.recipe===r.id||s.side===r.id),sameDay:plan.some((s,i)=>i!==index&&s.day===slot.day&&(s.recipe===r.id||s.side===r.id))};
+  return {id:r.id,delta:q.total-base.total,over:Math.max(0,q.total-p.budget*100),missing:q.missing>base.missing,used:plan.some(s=>s.recipe===r.id||s.side===r.id),sameDay:plan.some((s,i)=>i!==index&&s.day===slot.day&&(s.recipe===r.id||s.side===r.id))};
  });
 }
 // One-tap swap: a dish of about the same price and size that is not already in

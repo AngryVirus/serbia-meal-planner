@@ -16,7 +16,7 @@ export const ingredients = {
  zucchini:{name:'Кабачок',sr:'Tikvice',unit:'г',group:'Овощи и фрукты'},
  spinach:{name:'Шпинат',sr:'Spanać',unit:'г',group:'Овощи и фрукты'},
  sourCream:{name:'Сметана',sr:'Kisela pavlaka',unit:'г',group:'Мясо, яйца и молочное',vegetarian:true,allergens:['milk']},
- sausage:{name:'Колбаса готовая к употреблению',sr:'Salama',unit:'г',group:'Мясо, яйца и молочное',animal:true,allergens:['milk','soy','gluten','egg'],labelCheck:true},
+ sausage:{name:'Колбаса',sr:'Salama',unit:'г',group:'Мясо, яйца и молочное',animal:true,allergens:['milk','soy','gluten','egg'],labelCheck:true},
  cucumber:{name:'Огурец',sr:'Krastavac',unit:'г',group:'Овощи и фрукты'},
  butter:{name:'Сливочное масло',sr:'Puter',unit:'г',group:'Мясо, яйца и молочное',vegetarian:true,allergens:['milk']},
  oats:{name:'Овсяные хлопья',sr:'Ovsene pahuljice',unit:'г',group:'Крупы и хлеб',allergens:['gluten']},
