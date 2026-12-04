@@ -80,7 +80,7 @@ click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getIt
  click('[data-action="share-list"]');assert.match(opened[0],/^https:\/\/t\.me\/share\/url\?url=/);assert.match(decodeURIComponent(opened[0]),/☐ /);assert(!opened[0].includes('text='),'no link in the shared message');
  click('[data-action="bot-list"]');assert.match(opened[1],/^https:\/\/t\.me\/SerbiaDealsBot\?start=N[A-Za-z0-9_-]+$/);assert(opened[1].length<=26+65);
  const saved=JSON.parse(w.localStorage.getItem('dobar-plan-v1'));assert.equal(saved.profile.budget,5000);assert.equal(saved.profile.pantry.rice,1);assert.equal(saved.plan.length,21);assert(!saved.profile.methods.includes('bake'));assert(saved.plan.every(s=>!['chicken-potato','potato-cheese','baked-oats'].includes(s.recipe)));assert.equal(saved.checked.length,1);assert.equal(saved.favorites.length,1);assert.equal(saved.setupStep,6);assert.equal(saved.quizVersion,4);
- click('#about');assert.match(w.document.querySelector('#dialog-content').textContent,/снимок/);
+ click('#about');assert.match(w.document.querySelector('#dialog-content').textContent,/Удалить мои данные/);click('#dialog-content [data-action="about-prices"]');assert.match(w.document.querySelector('#dialog-content').textContent,/снимок/);
  click('[data-action="delete"]');click('[data-action="confirm-delete"]');await settle();assert.equal(w.localStorage.getItem('dobar-plan-v1'),null);
  // Explicit skip works with no pantry entries.
  click('[data-route="setup"]');await settle();
