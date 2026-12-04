@@ -202,3 +202,4 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .dearer-note{display:block;margin-top:4px;color:#c0392b;font-weight:600;font-size:.8125rem}
 .estimate-note{display:block;margin-top:4px;color:#8a6d1a;font-size:.8125rem}
 .store-reason{color:#c0392b}
+.price-note-hide{display:flex;align-items:center;gap:10px;margin:16px 0;font-size:.9375rem;cursor:pointer}.price-note-hide input{width:20px;height:20px}
