@@ -46,7 +46,9 @@ export function pantryLabel(key,total,stored) {
 }
 
 // Small, consistent vector product illustrations; decorative beside product names.
+const productPhotos=new Set(['apple','bacon','banana','beans','beef','bread','buckwheat','butter','cabbage','carrot','cevapi','cheese','chicken','cucumber','egg','fish','flour','grillSausage','lentils','milk','mince','mushroom','oats','oil','onion','pasta','pepper','pljeskavica','pork','potato','rice','sauerkraut','sausage','sourCream','spinach','tomato','yogurt','zucchini']);
 export function productArt(key) {
+  if(productPhotos.has(key))return `<img class="product-photo" src="./assets/products/${key}.webp" alt="" loading="lazy" decoding="async" width="256" height="256">`;
   const shapes={
     nuts:'<path d="M18 26q-15 12 2 28 6 22 23 11 18-7 9-24 1-25-19-23Z" fill="#b88b59"/><path d="M27 24q-12 7-4 19-6 13 8 18m7-38q12 8 5 18 10 12-2 19M31 20l4 44" stroke="#7f5b3a" stroke-width="3" fill="none"/><ellipse cx="59" cy="49" rx="12" ry="19" transform="rotate(22 59 49)" fill="#dfba7c"/><path d="m55 62 9-25" stroke="#b48b50" stroke-width="2"/>',
     meat:'<path d="M14 44q-2-19 22-23 26-4 32 14 4 17-22 22-28 6-32-13Z" fill="#b5584d"/><path d="M22 42q8-12 26-11m-22 18q14-6 30-3" stroke="#e8a597" stroke-width="3" fill="none"/>',

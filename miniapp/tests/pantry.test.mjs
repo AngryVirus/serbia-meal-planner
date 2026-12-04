@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
 import {pantryAmount,pantryDraft,pantryLabel,pantryCategories,matchesProduct,productArt} from '../pantry.js';
 import {ingredients} from '../recipes.js';
 
@@ -36,5 +37,5 @@ test('categories cover each product once',()=>{
 test('search supports synonyms, Serbian scripts, diacritics and empty queries',()=>{
  for(const [key,q] of [['potato','картошка'],['milk','млеко'],['mushroom','šampinjoni'],['mushroom','sampinjoni'],['oats','овсянка'],['oil','подсолнечное масло']])assert(matchesProduct(key,q),q);
  assert(matchesProduct('rice','  '));assert(!matchesProduct('rice','гречка'));assert(!matchesProduct('milk','рис'));
- for(const key of Object.keys(ingredients))assert(productArt(key).includes('<svg'));
+ for(const key of Object.keys(ingredients)){const art=productArt(key),photo=art.match(/src="\.\/(assets\/products\/\w+\.webp)"/);assert(art.includes('<svg')||(photo&&existsSync(new URL('../'+photo[1],import.meta.url))),key);}
 });
