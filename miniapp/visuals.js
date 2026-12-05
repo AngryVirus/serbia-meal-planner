@@ -1,3 +1,4 @@
+import {tr,count} from './i18n.js';
 import {foodPhotos} from './food-photos.js';
 // Recipe-specific illustrations. Only the recipe's own ingredients are drawn.
 // These are illustrative serving suggestions, not photographs.
@@ -31,7 +32,7 @@ function shape(key,x,y,size=1,angle=0,boiled=false){
  return glyph?`<g data-ingredient="${key}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle.toFixed(1)}) scale(${size})">${glyph}</g>`:'';
 }
 export function dishPresentation(r){
- const name=r.name||'';
+ const name=r.ruName||r.name||'';
  if(/суп|похлёб/i.test(name))return 'soup';
  if(/Густой йогурт/i.test(name))return 'glass';
  if(/чашечки|корзиночки/i.test(name))return 'cups';

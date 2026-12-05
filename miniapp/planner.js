@@ -1,3 +1,4 @@
+import {tr,count} from './i18n.js';
 import {stores} from './stores.js';
 import {ingredients,recipes,recipeById,defaults,cookingMethods,dishKind,mealType,mealOrder} from './recipes.js';
 export {dishKind,mealType,mealOrder};
@@ -182,11 +183,11 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   const last=built.at(-1).plan,ok=built.find(x=>x.fits&&fullness(x.plan,p)>=fullness(last,p)-1);
   return (ok||built.at(-1)).plan;
  }
- if(!p.stores.length)throw Error('Выберите хотя бы один магазин.');
- if(!p.methods.length)throw Error('Выберите хотя бы один способ приготовления.');
- if(!p.meals.length)throw Error('Выберите хотя бы один приём пищи.');
+ if(!p.stores.length)throw Error(tr('Выберите хотя бы один магазин.'));
+ if(!p.methods.length)throw Error(tr('Выберите хотя бы один способ приготовления.'));
+ if(!p.meals.length)throw Error(tr('Выберите хотя бы один приём пищи.'));
  const pool=recipes.filter(r=>allowed(r,p)),pricer=createPricer(catalog,{...p,store:'auto'},today);
- const missing=mealAvailability(p).missing;if(missing.length){const names={breakfast:'завтрака',lunch:'обеда',dinner:'ужина'};const error=Error('Пока мало рецептов для '+missing.map(m=>names[m]).join(', ')+'. Проверьте способы готовки, время и питание.');error.code='recipe_coverage';throw error;}
+ const missing=mealAvailability(p).missing;if(missing.length){const names={breakfast:tr('завтрака'),lunch:tr('обеда'),dinner:tr('ужина')};const error=Error(tr('Пока мало рецептов для ')+missing.map(m=>names[m]).join(', ')+tr('. Проверьте способы готовки, время и питание.'));error.code='recipe_coverage';throw error;}
  // Taste: liked dishes and their main products come first, disliked dishes last.
  const mainKeys=r=>Object.entries(r.items).filter(([k])=>!['salt','oil','onion'].includes(k)).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>e[0]);
  const likedKeys=new Set(p.likes.flatMap(id=>mainKeys(recipeById[id]))),dislikedKeys=new Set(p.dislikes.flatMap(id=>mainKeys(recipeById[id])).filter(k=>!likedKeys.has(k)));
@@ -251,7 +252,7 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
   const need=Math.ceil(slotsOfType/3);
   // Too small a choice is not a dead end: the menu is still built, a dish just
   // comes back more often, and the menu page says how to get more variety.
-  if(have<need){if(!have){const error=Error(`С такими настройками не подходит ни одного ${type==='main'?'обеда или ужина':'завтрака'}: в прайсах выбранных магазинов нет нужных продуктов или блюда не проходят по времени и способу готовки. Разрешите больше времени на готовку, другие способы приготовления или добавьте магазины.`);error.code='recipe_coverage';throw error;}caps[type]=Math.ceil(slotsOfType/have)+1;}
+  if(have<need){if(!have){const error=Error(tr('С такими настройками не подходит ни одного {p0}: в прайсах выбранных магазинов нет нужных продуктов или блюда не проходят по времени и способу готовки. Разрешите больше времени на готовку, другие способы приготовления или добавьте магазины.', {p0: type==='main'?tr('обеда или ужина'):tr('завтрака')}));error.code='recipe_coverage';throw error;}caps[type]=Math.ceil(slotsOfType/have)+1;}
  }
  const sides={breakfast:pool.filter(r=>r.meal==='breakfast'&&r.side),main:pool.filter(r=>r.meal==='main'&&r.side)};
  let best=null;
@@ -361,7 +362,7 @@ export function replaceWith(plan,index,recipeId,profile){
  if(!slot||!r||r.side||!allowed(r,p)||r.meal!==mealType(slot.meal))return null;
  return swapIn(plan,index,recipeId);
 }
-export function shoppingText(quote){return quote.lines.filter(l=>l.need>0).map(l=>`${ingredients[l.key].name}: ${l.need} ${ingredients[l.key].unit}${l.offer?` — ${l.offer.loose?"на развес":l.packs+" уп."} × ${l.offer.name} · ${l.offer.format} · ${money(l.cost)}`:' — цену уточнить'}`).join('\n');}
+export function shoppingText(quote){return quote.lines.filter(l=>l.need>0).map(l=>`${ingredients[l.key].name}: ${l.need} ${ingredients[l.key].unit}${l.offer?` — ${l.offer.loose?tr("на развес"):l.packs+tr(" уп.")} × ${l.offer.name} · ${l.offer.format} · ${money(l.cost)}`:tr(' — цену уточнить')}`).join('\n');}
 
 // Suggest only explicit changes to dislikes; never relax allergies or diet.
 export function exclusionSuggestions(profile){

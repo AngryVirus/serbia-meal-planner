@@ -320,3 +320,4 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 /* Today: the word turns into «Сегодня» in brand red. */
 .week-tabs button[data-today] .day-word{color:#b8333f;opacity:1;font-size:.5625rem}
 @media (prefers-reduced-motion:reduce){.day-lens,.week-tabs button{transition:none}}
+.lang-switch{display:flex;flex-direction:column;gap:10px;margin:0 0 18px}

@@ -5,15 +5,16 @@ import {fileURLToPath} from 'node:url';
 const root=path.dirname(fileURLToPath(import.meta.url)),out=path.join(root,'dist');
 await fs.rm(out,{recursive:true,force:true});
 await fs.mkdir(path.join(out,'data'),{recursive:true});
-for(const file of ['index.html','style.css','experience.css','quiz.js','kitchen.js','cook.js','stores.js','app.js','visuals.js','food-photos.js','planner.js','pantry.js','nutrition.js','shop-code.js','snacks.js','recipes-meat.js','recipes-fresh.js','recipes.js','recipes-extra.js','recipes-batch-2.js','recipes-batch-3.js','recipes-batch-4.js','recipes-batch-5.js','recipes-batch-6.js','more-recipes.js','icon.svg','manifest.webmanifest'])await fs.copyFile(path.join(root,file),path.join(out,file));
+for(const file of ['index.html','style.css','experience.css','quiz.js','kitchen.js','cook.js','stores.js','app.js','visuals.js','food-photos.js','planner.js','pantry.js','nutrition.js','shop-code.js','i18n.js','snacks.js','recipes-meat.js','recipes-fresh.js','recipes.js','recipes-extra.js','recipes-batch-2.js','recipes-batch-3.js','recipes-batch-4.js','recipes-batch-5.js','recipes-batch-6.js','more-recipes.js','icon.svg','manifest.webmanifest'])await fs.copyFile(path.join(root,file),path.join(out,file));
 await fs.copyFile(path.join(root,'data/catalog.json'),path.join(out,'data/catalog.json'));
 await fs.cp(path.join(root,'assets'),path.join(out,'assets'),{recursive:true});
+await fs.cp(path.join(root,'i18n'),path.join(out,'i18n'),{recursive:true});
 // Version every page and module link so Telegram never mixes old and new files.
 const version=Date.now().toString(36);
-for(const file of await fs.readdir(out)){
+for(const file of [...await fs.readdir(out),...(await fs.readdir(path.join(out,'i18n'))).map(f=>'i18n/'+f)]){
  if(!/\.(html|js)$/.test(file))continue;
  const p=path.join(out,file),text=await fs.readFile(p,'utf8');
- await fs.writeFile(p,text.replace(/((?:from|import)\s*\(?\s*['"]|(?:src|href)=")(\.\/[\w.-]+\.(?:js|css))(['"])/g,`$1$2?v=${version}$3`));
+ await fs.writeFile(p,text.replace(/((?:from|import)\s*\(?\s*['"]|(?:src|href)=")(\.\/[\w./-]+\.(?:js|css))(['"])/g,`$1$2?v=${version}$3`));
 }
 // Telegram's in-app browser can keep an old index.html for a long time. The page
 // asks for the current build number (never cached) and reloads itself once
@@ -26,7 +27,7 @@ for(const file of ['index.html']){const p=path.join(out,file),text=await fs.read
 // Offline: a service worker keeps the last loaded app, prices and pictures, so a
 // menu and shopping list open in the shop even without internet. Fresh files
 // always come first; the saved copy is used only when the network fails.
-const shell=['./','./data/catalog.json',...(await fs.readdir(out)).filter(f=>/\.(js|css)$/.test(f)).map(f=>`./${f}?v=${version}`)];
+const shell=['./','./data/catalog.json',...(await fs.readdir(out)).filter(f=>/\.(js|css)$/.test(f)).map(f=>`./${f}?v=${version}`),...(await fs.readdir(path.join(out,'i18n'))).filter(f=>/\.js$/.test(f)).map(f=>`./i18n/${f}?v=${version}`)];
 const sw=`const CACHE='mp-offline',V='${version}',SHELL=${JSON.stringify(shell)};
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>Promise.all(SHELL.map(u=>fetch(u).then(r=>r.ok&&c.put(u==='./data/catalog.json'?new Request(new URL(u,location.href).href):new Request(new URL(u,location.href).href),r)).catch(()=>{})))));});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);for(const r of await c.keys()){const u=new URL(r.url),v=u.searchParams.get('v');if(v&&v!==V)await c.delete(r);}await self.clients.claim();})()));

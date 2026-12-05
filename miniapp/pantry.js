@@ -1,12 +1,13 @@
+import {tr,count} from './i18n.js';
 import {ingredients} from './recipes.js';
 
 export const pantryCategories = [
-  {id:'grains',name:'Крупы и хлеб',keys:['oats','rice','pasta','bread','lentils','flour','buckwheat','beans']},
-  {id:'vegetables',name:'Овощи и грибы',keys:['potato','carrot','onion','tomato','pepper','cabbage','sauerkraut','mushroom','cucumber','zucchini','eggplant','spinach']},
-  {id:'fruit',name:'Фрукты',keys:['apple','banana','pear','orange','mandarin','kiwi','grapes']},
-  {id:'dairy',name:'Молочные продукты',keys:['milk','yogurt','cheese','butter','sourCream']},
-  {id:'protein',name:'Мясо, рыба и яйца',keys:['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna','egg','sausage']},
-  {id:'basics',name:'Для готовки',keys:['oil','salt']},
+  {id:'grains',name:tr('Крупы и хлеб'),keys:['oats','rice','pasta','bread','lentils','flour','buckwheat','beans']},
+  {id:'vegetables',name:tr('Овощи и грибы'),keys:['potato','carrot','onion','tomato','pepper','cabbage','sauerkraut','mushroom','cucumber','zucchini','eggplant','spinach']},
+  {id:'fruit',name:tr('Фрукты'),keys:['apple','banana','pear','orange','mandarin','kiwi','grapes']},
+  {id:'dairy',name:tr('Молочные продукты'),keys:['milk','yogurt','cheese','butter','sourCream']},
+  {id:'protein',name:tr('Мясо, рыба и яйца'),keys:['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna','egg','sausage']},
+  {id:'basics',name:tr('Для готовки'),keys:['oil','salt']},
 ];
 
 const aliases={pear:'груша kruška kruska',orange:'апельсин pomorandža pomorandza',mandarin:'мандарин mandarina',kiwi:'киви kivi',grapes:'виноград grožđe grozdje',eggplant:'баклажан синенький patlidžan patlidzan',mince:'фарш мясной mleveno meso',pork:'свинина svinjetina svinjsko meso',beef:'говядина junetina juneće meso',cevapi:'чевапи чевапчичи ćevapi cevapi',pljeskavica:'плескавица pljeskavica котлета бургер',grillSausage:'колбаски гриль kobasica roštilj',bacon:'грудинка бекон сало slanina',fish:'рыба хек минтай oslić oslic',tuna:'тунец tunjevina',sauerkraut:'квашеная капуста kiseli kupus',flour:'мука пшеничная brasno psenicno',buckwheat:'гречка гречневая heljda',beans:'фасоль пасуљ pasulj',zucchini:'кабачок кабачки tikvice tikvica',spinach:'шпинат spanac',sourCream:'сметана kisela pavlaka',sausage:'колбаса колбаска салями salama kobasica',cucumber:'огурцы огурчик krastavci',butter:'масло сливочное maslac puter',oats:'овсянка хлопья овес',rice:'рисовая крупа',pasta:'паста макарошки',bread:'батон булка',lentils:'чечевичный',potato:'картошка',carrot:'морковка',onion:'лук',tomato:'томат томаты',pepper:'болгарский перец паприка',cabbage:'капустка',apple:'яблоко',banana:'банан',mushroom:'грибы гриб pečurke gljive',chicken:'курица курятина грудка',egg:'яйцо',milk:'молочка',yogurt:'йогурт',cheese:'сыр фета брынза',oil:'масло',salt:'соль'};
@@ -22,7 +23,7 @@ export function matchesProduct(key,query){
 
 export function unitsFor(key) {
   const base=ingredients[key].unit;
-  return base==='г'?[['г',1],['кг',1000]]:base==='мл'?[['мл',1],['л',1000]]:[['шт.',1]];
+  return base==='г'?[[tr('г'),1],[tr('кг'),1000]]:base==='мл'?[[tr('мл'),1],[tr('л'),1000]]:[[tr('шт.'),1]];
 }
 
 export function pantryAmount(key,draft) {
@@ -31,7 +32,7 @@ export function pantryAmount(key,draft) {
   const amount=number(draft.amount),packs=draft.mode==='packs'?number(draft.packs):1;
   const total=amount*factor*packs;
   if(!factor||!Number.isFinite(total)||amount<=0||packs<=0||total>100000||Math.abs(total-Math.round(total))>1e-7)
-    throw Error('Укажите положительное количество: до 100 000 '+ingredients[key].unit+'. Итог должен быть целым в '+ingredients[key].unit);
+    throw Error(tr('Укажите положительное количество: до 100 000 ')+ingredients[key].unit+tr('. Итог должен быть целым в ')+ingredients[key].unit);
   return Math.round(total);
 }
 
@@ -41,7 +42,7 @@ export function pantryDraft(key,total,stored) {
 }
 
 export function pantryLabel(key,total,stored) {
-  if(stored?.mode==='packs')try{if(pantryAmount(key,stored)===total)return `${stored.packs} уп. × ${stored.amount} ${stored.unit}`;}catch{}
+  if(stored?.mode==='packs')try{if(pantryAmount(key,stored)===total)return tr('{p0} уп. × {p1} {p2}', {p0: stored.packs, p1: stored.amount, p2: stored.unit});}catch{}
   return `${new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0}).format(total)} ${ingredients[key].unit}`;
 }
 

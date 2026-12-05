@@ -1,4 +1,7 @@
 import {recipeKcal} from './nutrition.js';
+import {LANG} from './i18n.js';
+import {RECIPE_TEXT} from './i18n/recipe-texts.js';
+import {INGREDIENT_NAMES,GROUP_NAMES,METHOD_NAMES} from './i18n/names.js';
 import {batchRecipes3} from './recipes-batch-3.js';
 import {batchRecipes4} from './recipes-batch-4.js';
 import {batchRecipes5} from './recipes-batch-5.js';
@@ -161,7 +164,7 @@ recipes.push(...extraRecipes, ...batchRecipes2, ...batchRecipes3, ...batchRecipe
 export const mealType=meal=>meal==='breakfast'?'breakfast':meal==='snack1'||meal==='snack2'?'snack':'main';
 export const mealOrder=['breakfast','snack1','lunch','snack2','dinner'];
 // Kind of dish, so one day does not become three salads or three sandwiches.
-export function dishKind(r){const n=r.name.toLowerCase();return /салат/.test(n)?'salad':/бутерброд|тост|сэндвич|^хлеб|гренк|лепёшк|пицц/.test(n)||r.items.bread>=80?'bread':/суп|борщ|щи\b|бульон/.test(n)?'soup':'dish';}
+export function dishKind(r){const n=(r.ruName??r.name).toLowerCase();return /салат/.test(n)?'salad':/бутерброд|тост|сэндвич|^хлеб|гренк|лепёшк|пицц/.test(n)||r.items.bread>=80?'bread':/суп|борщ|щи\b|бульон/.test(n)?'soup':'dish';}
 // Light salads and soups (and small sandwiches at breakfast) are served as an
 // extra next to a main dish, not as a whole meal. Everything else is brought up
 // to a normal adult portion (about 450 kcal breakfast, 600 lunch or dinner;
@@ -174,6 +177,14 @@ for(const r of recipes){
  const f=Math.min(1.5,Math.round((r.meal==='breakfast'?450:600)/Math.max(k,1)*10)/10);
  if(!(f>1.05))continue;
  r.items=Object.fromEntries(Object.entries(r.items).map(([key,n])=>[key,key==='egg'?Math.round(n*f):key==='salt'?n:Math.round(n*f/5)*5||n]));
+}
+// The interface language decides the names and steps shown. The Russian names stay in ruName,
+// which the planner's own rules (dish kinds, side dishes) read.
+for(const r of recipes){r.ruName=r.name;r.ruSteps=r.steps;}
+if(LANG!=='ru'){
+ for(const r of recipes){const text=RECIPE_TEXT[r.id]?.[LANG];if(text){r.name=text[0];r.steps=text[1];}}
+ for(const k of Object.keys(ingredients)){const n=INGREDIENT_NAMES[k]?.[LANG];if(n){ingredients[k]={...ingredients[k],ruName:ingredients[k].name,name:n,group:GROUP_NAMES[ingredients[k].group]?.[LANG]??ingredients[k].group};}}
+ for(const k of Object.keys(cookingMethods)){const m=METHOD_NAMES[k]?.[LANG];if(m)cookingMethods[k]={...cookingMethods[k],ruName:cookingMethods[k].name,...m};}
 }
 export const recipeById=Object.fromEntries(recipes.map(r=>[r.id,r]));
 export const defaults={adults:2,children:0,days:7,budget:7000,diet:'any',allergens:[],stores:['lidl','maxi','idea','gomex'],maxMinutes:45,methods:Object.keys(cookingMethods),meals:['breakfast','lunch','dinner'],pantry:{},shopping:'multiple',likes:[],dislikes:[]};

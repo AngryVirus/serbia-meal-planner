@@ -1,3 +1,4 @@
+import {tr,count} from './i18n.js';
 // Cooking mode helpers that do not touch the page.
 
 // Minutes for a step timer: "варите 7–10 минут" → 7, "1,5 часа" → 90. Null when the step has no time.
