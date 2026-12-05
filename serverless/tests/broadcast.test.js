@@ -182,6 +182,16 @@ test('a call out of time stops early and leaves the rest for the next press', as
   assert.equal(r.post.state, 'sending');
 });
 
+test('pressing resume while a send is still running says so to the owner', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending', lock=:l WHERE id=1", { ':l': Date.now() * 1000 });
+  await handlePlannerUpdate(tap(OWNER_ID, 'b1c'), { db, api });
+  assert.match(api.last('sendMessage').text, /уже отправляется/);
+});
+
 test('/posts offers a button to resume a post stuck in sending', async () => {
   const db = fakeDb(), api = fakeApi();
   await users(db, api, [5]);
