@@ -21,6 +21,8 @@ function detect(){
 }
 
 export const LANG=detect();
+// Locale used for dates and numbers of the chosen language.
+export const LOCALE={ru:'ru-RU',sr:'sr-RS',en:'en-GB'}[LANG];
 
 export function setLang(lang){
   if(!LANGS.includes(lang))return;

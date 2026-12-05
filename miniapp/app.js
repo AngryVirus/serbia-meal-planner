@@ -1,10 +1,10 @@
-import {tr,plural,translateStatic,setLang} from './i18n.js';
+import {tr,plural,translateStatic,setLang,LOCALE} from './i18n.js';
 import {storeNames as sourceNames,stores} from './stores.js';
 import {quizSteps,LAST_STEP,TASTE_STEP,restoreStep,quizScreen,fromNineSteps} from './quiz.js';
 import {dishArt as art} from './visuals.js';
 import {pantryCategories,productArt,matchesProduct} from './pantry.js';
 import {ingredients,recipes,recipeById,defaults,cookingMethods} from './recipes.js';
-import {money,day,currentPrice,normalizeProfile,portions,generatePlan,pricePlan,leftoverItems,replaceWith,replacementOptions,quickReplacement,shoppingText,allowed,mealAvailability,exclusionSuggestions,pantryMatches,unitPrices,portionCost,dishKind,mealType,buyTwice,demandsFor,notable,noticeAt,overLimit} from './planner.js';
+import {money,setMoneyLocale,day,currentPrice,normalizeProfile,portions,generatePlan,pricePlan,leftoverItems,replaceWith,replacementOptions,quickReplacement,shoppingText,allowed,mealAvailability,exclusionSuggestions,pantryMatches,unitPrices,portionCost,dishKind,mealType,buyTwice,demandsFor,notable,noticeAt,overLimit} from './planner.js';
 import {recipeKcal} from './nutrition.js';
 import {encodeShopList} from './shop-code.js';
 import {stepMinutes,clock} from './cook.js';
@@ -203,7 +203,7 @@ function cookAction(b){if(!cook&&b.dataset.cook!=='start')return;const a=b.datas
 // A menu goes to «Прошлые меню» when it is replaced after real use: shopping ticked or older than 6 hours.
 function archivePlan(force=false){if(!plan.length)return;if(!(force||checked.size||Date.now()-planAt>6*3600e3))return;const key=JSON.stringify(plan);if(history[0]&&JSON.stringify(history[0].plan)===key)return;history.unshift({at:planAt||Date.now(),days:profile.days,meals:[...profile.meals],adults:profile.adults,children:profile.children,plan:plan.map(s=>({...s}))});history=history.slice(0,8);}
 function historyFits(h){const p={...profile,days:h.days,meals:h.meals};return h.plan.every(s=>recipeById[s.recipe]&&allowed(recipeById[s.recipe],p)&&(!s.side||recipeById[s.side]&&allowed(recipeById[s.side],p)));}
-function showHistory(){const date=t=>new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+function showHistory(){const date=t=>new Date(t).toLocaleDateString(LOCALE,{day:'numeric',month:'long'});
  modal(tr('<div class="eyebrow">Можно вернуть любое</div><h2 id="dialog-title">Прошлые меню</h2><p class="section-desc">Цены пересчитаем по сегодняшним прайсам.</p><div class="history-list">{p0}</div>', {p0: history.map((h,i)=>{const fits=historyFits(h),p=normalizeProfile({...profile,days:h.days,meals:h.meals}),q=fits?pricePlan(h.plan,p,catalog):null,mains=[...new Set(h.plan.filter(s=>mealType(s.meal)==='main').map(s=>recipeById[s.recipe]?.name).filter(Boolean))];
   return tr('<article class="history-item"><div class="history-top"><strong>Меню от {p0}</strong><span>{p1} дн. · {p2} взр.{p3}</span></div><p>{p4}{p5}</p><details><summary>Все блюда</summary><ol>{p6}</ol></details>{p7}</article>', {p0: date(h.at), p1: h.days, p2: h.adults, p3: h.children?tr(' + {p0} дет.', {p0: h.children}):'', p4: esc(mains.slice(0,3).join(', ')), p5: mains.length>3?tr(' и ещё {p0}', {p0: mains.length-3}):'', p6: Array.from({length:h.days},(_,d)=>tr('<li><b>День {p0}:</b> {p1}</li>', {p0: d+1, p1: esc(h.plan.filter(s=>s.day===d).map(s=>recipeById[s.recipe]?.name).filter(Boolean).join(' · '))})).join(''), p7: fits?tr('<div class="history-actions"><span>Сейчас ≈ {p0}</span><button class="primary" data-history="{p1}">Вернуть это меню</button></div>', {p0: rsd(q.total), p1: i}):tr('<p class="small-note">Часть блюд не подходит под нынешние ограничения в питании, поэтому вернуть его нельзя.</p>')});}).join('')}));}
 function restoreHistory(i){const h=history[i];if(!h||!historyFits(h))return;archivePlan(true);history=history.filter(x=>x!==h);profile=normalizeProfile({...profile,days:h.days,meals:h.meals});plan=h.plan.map(s=>({...s}));planAt=Date.now();built=true;checked.clear();swapSeen.clear();selectedDay=0;storage();$('#dialog').close();go('plan');render(true);toast(tr('Меню вернули. Цены — сегодняшние.'));}
@@ -340,7 +340,7 @@ $('#dialog').addEventListener('click',e=>{if(e.target===$('#dialog')){const r=e.
 function openLink(url){const tg=window.Telegram?.WebApp;try{if(tg?.openTelegramLink&&(tg.initData||tg.platform&&tg.platform!=='unknown')){tg.openTelegramLink(url);return;}}catch{}window.open(url,'_blank','noopener');}
 function syncTelegram(){const tg=window.Telegram?.WebApp;if(!tg)return;try{tg.ready();tg.expand();tg.setHeaderColor('#fbf6ec');tg.setBackgroundColor('#fbf6ec');if(route==='home')tg.BackButton.hide();else tg.BackButton.show();}catch{}}
 window.addEventListener('hashchange',()=>render(true));
-translateStatic();await loadCatalog();{const t=todayIndex();if(t>0)selectedDay=t;}render();
+translateStatic();setMoneyLocale(LOCALE);await loadCatalog();{const t=todayIndex();if(t>0)selectedDay=t;}render();
 window.Telegram?.WebApp?.BackButton?.onClick(()=>{if($('#dialog').open)$('#dialog').close();else if(route==='setup'&&step>0){step--;storage();render();}else go('home');});
 
 // Swipe a taste card: drag right for «Нравится», left for «Не моё».

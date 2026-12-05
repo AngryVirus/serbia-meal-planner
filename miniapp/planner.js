@@ -3,7 +3,10 @@ import {stores} from './stores.js';
 import {ingredients,recipes,recipeById,defaults,cookingMethods,dishKind,mealType,mealOrder} from './recipes.js';
 export {dishKind,mealType,mealOrder};
 import {recipeKcal,recipeProtein} from './nutrition.js';
-export const money=cents=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(cents/100)+' RSD';
+// Number format of prices: Russian by default, set to the interface language at startup (see app.js).
+let moneyLocale='ru-RU';
+export const setMoneyLocale=locale=>{moneyLocale=locale;};
+export const money=cents=>new Intl.NumberFormat(moneyLocale,{maximumFractionDigits:2}).format(cents/100)+' RSD';
 // A difference is worth a word (red, a warning, «дороже») only from 30 RSD, or from
 // 1 % of the sum when that is more: a few dinars are not a reason to alarm anyone.
 export const noticeAt=base=>Math.max(3000,Math.round(Math.abs(base)*0.01));
