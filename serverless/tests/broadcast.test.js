@@ -104,16 +104,24 @@ test('ads carry a paid opt-out button and skip people who paid', async () => {
   // The button sends an invoice in Stars; nothing changes until the payment goes through.
   await handlePlannerUpdate(tap(5, NO_ADS + '1', { reply_markup: api.copies()[0].reply_markup }), { db, api });
   const invoice = api.last('sendInvoice');
-  assert.deepEqual([invoice.chat_id, invoice.currency, invoice.prices[0].amount, invoice.payload], [5, 'XTR', NO_ADS_PRICE, 'noads:1']);
+  assert.deepEqual([invoice.chat_id, invoice.currency, invoice.prices[0].amount], [5, 'XTR', NO_ADS_PRICE]);
+  assert.match(invoice.payload, /^noads:1:[a-z0-9]{6,24}$/, 'the payload names the post and this invoice');
   assert.equal((await usageStats(db)).adsOff, 0);
-  await answerCheckout({ api, query: { id: 'q1', currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: 'noads:1' } });
+  const checkout = (extra = {}) => ({ id: 'q', from: { id: 5 }, currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: invoice.payload, ...extra });
+  await answerCheckout({ db, api, query: checkout() });
   assert.equal(api.last('answerPreCheckoutQuery').ok, true);
-  await answerCheckout({ api, query: { id: 'q2', currency: 'XTR', total_amount: 1, invoice_payload: 'noads:1' } });
-  assert.equal(api.last('answerPreCheckoutQuery').ok, false);
-  const paid = { message: { message_id: 30, chat: { id: 5, type: 'private' }, from: { id: 5 }, successful_payment: { currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: 'noads:1', telegram_payment_charge_id: 'ch1' } } };
+  await answerCheckout({ db, api, query: checkout({ total_amount: 1 }) });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, false, 'wrong amount');
+  await answerCheckout({ db, api, query: checkout({ currency: 'USD' }) });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, false, 'wrong currency');
+  await answerCheckout({ db, api, query: checkout({ invoice_payload: 'noads:1' }) });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, false, 'an invoice without the nonce is not accepted');
+  await answerCheckout({ db, api, query: checkout({ from: { id: 6 } }) });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, false, 'someone else cannot pay this invoice');
+  const paid = { message: { message_id: 30, chat: { id: 5, type: 'private' }, from: { id: 5 }, successful_payment: { currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: invoice.payload, telegram_payment_charge_id: 'ch1' } } };
   await handlePlannerUpdate(paid, { db, api });
   await handlePlannerUpdate(paid, { db, api });
-  assert.match(api.last('sendMessage').text, /Реклама отключена/);
+  assert.equal(api.calls.filter(([m, p]) => m === 'sendMessage' && p.chat_id === 5 && /Реклама отключена/.test(p.text)).length, 1, 'thanked once');
   const stats = await usageStats(db);
   assert.deepEqual([stats.adsOff, stats.stars], [1, NO_ADS_PRICE], 'a repeated update does not count the payment twice');
   // Pressing the button again does not ask to pay twice.
@@ -179,7 +187,9 @@ test('link presses are counted once per person and the button becomes the real l
   const swapped = api.last('editMessageReplyMarkup').reply_markup.inline_keyboard;
   assert.deepEqual(swapped[0][0], { text: 'Магазин', url: 'https://shop.example/x' });
   assert.equal(swapped[1][0].callback_data, NO_ADS + '1', 'the opt-out button stays');
-  await handlePlannerUpdate({ message: { message_id: 31, chat: { id: 7, type: 'private' }, from: { id: 7 }, successful_payment: { currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: 'noads:1', telegram_payment_charge_id: 'ch7' } } }, { db, api });
+  await handlePlannerUpdate(tap(7, NO_ADS + '1', { reply_markup: markup }), { db, api });
+  const payload7 = api.last('sendInvoice').payload;
+  await handlePlannerUpdate({ message: { message_id: 31, chat: { id: 7, type: 'private' }, from: { id: 7 }, successful_payment: { currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: payload7, telegram_payment_charge_id: 'ch7' } } }, { db, api });
   await handlePlannerUpdate(msg(OWNER_ID, '/posts'), { db, api });
   const report = api.last('sendMessage').text;
   assert.match(report, /Доставлено: <b>3<\/b>/);
@@ -237,4 +247,128 @@ test('/paysupport reaches the owner, who can refund', async () => {
   assert.deepEqual(api.last('refundStarPayment'), { user_id: 7, telegram_payment_charge_id: 'ch7' });
   const stats = await usageStats(db);
   assert.deepEqual([stats.adsOff, stats.stars], [0, 0]);
+});
+
+// Owner announces an ad to person 5; returns the opt-out button as person 5 sees it.
+async function adToPerson5(db, api) {
+  await users(db, api, [5]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/ad'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'buy', 70), { db, api });
+  await handlePlannerUpdate(tap(OWNER_ID, 'b1s'), { db, api });
+  await handlePlannerUpdate(tap(OWNER_ID, 'b1y'), { db, api });
+  return api.copies()[0].reply_markup;
+}
+// Person 5 presses «Отключить рекламу»: the bot sends a new invoice; returns its payload.
+async function pressOptOut(db, api, markup) {
+  await handlePlannerUpdate(tap(5, NO_ADS + '1', { reply_markup: markup }), { db, api });
+  return api.last('sendInvoice').payload;
+}
+const preCheckout = (payload, id) => ({ id, from: { id: 5 }, currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: payload });
+const paidWith = (payload, charge, { uid = 5, amount = NO_ADS_PRICE } = {}) => ({ message: { message_id: 40, chat: { id: uid, type: 'private' }, from: { id: uid }, successful_payment: { currency: 'XTR', total_amount: amount, invoice_payload: payload, telegram_payment_charge_id: charge } } });
+const sentTo = (api, uid) => api.calls.filter(([m, p]) => m === 'sendMessage' && p.chat_id === uid).at(-1)[1];
+
+// Two invoices are open and both were accepted before the second one existed (a race).
+test('two invoices paid in a race: the first payment stays, the repeat is refunded', async () => {
+  const db = fakeDb(), api = fakeApi();
+  const markup = await adToPerson5(db, api);
+  const payloadA = await pressOptOut(db, api, markup);
+  await answerCheckout({ db, api, query: preCheckout(payloadA, 'a') });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, true, 'the first invoice is accepted while it is the newest');
+  const payloadB = await pressOptOut(db, api, markup);
+  assert.notEqual(payloadA, payloadB);
+  await answerCheckout({ db, api, query: preCheckout(payloadB, 'b') });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, true);
+  await answerCheckout({ db, api, query: preCheckout(payloadA, 'a2') });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, false, 'once a newer invoice exists, the older one is stale');
+
+  await handlePlannerUpdate(paidWith(payloadA, 'chA'), { db, api });
+  await handlePlannerUpdate(paidWith(payloadB, 'chB'), { db, api });
+  const refunds = api.calls.filter(([m]) => m === 'refundStarPayment').map(([, p]) => p);
+  assert.deepEqual(refunds, [{ user_id: 5, telegram_payment_charge_id: 'chB' }], 'only the repeat is refunded');
+  assert.match(sentTo(api, 5).text, /вторая оплата/);
+  assert.equal(api.calls.filter(([m, p]) => m === 'sendMessage' && p.chat_id === OWNER_ID && /возвращена автоматически/.test(p.text)).length, 1);
+  const stats = await usageStats(db);
+  assert.deepEqual([stats.adsOff, stats.stars], [1, NO_ADS_PRICE], 'the first payment keeps the ads off; the repeat is not counted');
+});
+
+test('if the automatic refund of a repeat fails, the owner gets the refund button and can refund it', async () => {
+  const db = fakeDb(), api = fakeApi();
+  const markup = await adToPerson5(db, api);
+  const payloadA = await pressOptOut(db, api, markup);
+  await answerCheckout({ db, api, query: preCheckout(payloadA, 'a') });
+  const payloadB = await pressOptOut(db, api, markup);
+  await answerCheckout({ db, api, query: preCheckout(payloadB, 'b') });
+  api.refundStarPayment = async () => { throw Object.assign(new Error('Bad Request: CHARGE_NOT_FOUND'), { description: 'CHARGE_NOT_FOUND' }); };
+  await handlePlannerUpdate(paidWith(payloadA, 'chA'), { db, api });
+  await handlePlannerUpdate(paidWith(payloadB, 'chB'), { db, api });
+  const toOwner = sentTo(api, OWNER_ID);
+  assert.match(toOwner.text, /не возвращена автоматически: CHARGE_NOT_FOUND/);
+  assert.equal(toOwner.reply_markup.inline_keyboard[0][0].callback_data, 'rf5');
+
+  api.refundStarPayment = async p => { api.calls.push(['refundStarPayment', p]); return true; };
+  await handlePlannerUpdate(tap(OWNER_ID, 'rf5'), { db, api });
+  assert.deepEqual(api.last('refundStarPayment'), { user_id: 5, telegram_payment_charge_id: 'chB' }, 'the newest unrefunded payment is the repeat');
+  const stats = await usageStats(db);
+  assert.deepEqual([stats.adsOff, stats.stars], [1, NO_ADS_PRICE]);
+});
+
+test('a repeated payment message after a refund changes nothing', async () => {
+  const db = fakeDb(), api = fakeApi();
+  const markup = await adToPerson5(db, api);
+  const payloadA = await pressOptOut(db, api, markup);
+  await answerCheckout({ db, api, query: preCheckout(payloadA, 'a') });
+  await handlePlannerUpdate(paidWith(payloadA, 'chA'), { db, api });
+  assert.equal((await usageStats(db)).adsOff, 1);
+  await handlePlannerUpdate(tap(OWNER_ID, 'rf5'), { db, api });
+  assert.equal((await usageStats(db)).adsOff, 0, 'refunded: ads are on again');
+  await handlePlannerUpdate(paidWith(payloadA, 'chA'), { db, api });
+  assert.equal(api.calls.filter(([m]) => m === 'refundStarPayment').length, 1, 'no second refund');
+  assert.equal((await usageStats(db)).adsOff, 0, 'a repeated message does not turn the ads off again');
+});
+
+test('a payment with the wrong amount is kept for the owner and does not turn the ads off', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5]);
+  await handlePlannerUpdate(paidWith('noads:1:abcdef12', 'odd', { amount: 10 }), { db, api });
+  assert.equal((await usageStats(db)).adsOff, 0);
+  assert.match(sentTo(api, 5).text, /не совпала/);
+  assert.equal(sentTo(api, OWNER_ID).reply_markup.inline_keyboard[0][0].callback_data, 'rf5');
+  await handlePlannerUpdate(tap(OWNER_ID, 'rf5'), { db, api });
+  assert.deepEqual(api.last('refundStarPayment'), { user_id: 5, telegram_payment_charge_id: 'odd' });
+});
+
+test('a batch stops when another worker has taken its lock', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5, 6, 7]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending' WHERE id=1", {});
+  const send = api.sendMessage;
+  api.sendMessage = async p => {
+    const r = await send(p);
+    if (p.entities && p.chat_id !== OWNER_ID) await db.run('UPDATE mp_posts SET lock=999 WHERE id=1', {});
+    return r;
+  };
+  await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, gap: 0 });
+  assert.deepEqual(api.copies().map(p => p.chat_id), [5], 'the batch stopped after the first person');
+  assert.equal((await db.get('SELECT lock FROM mp_posts WHERE id=1', {})).lock, 999, 'the other worker keeps its lock');
+});
+
+test('Telegram asks to wait: the batch resumes at the same person, nobody skipped or doubled', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5, 6, 7]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending' WHERE id=1", {});
+  const send = api.sendMessage;
+  let limited = false;
+  api.sendMessage = async p => {
+    if (p.chat_id === 6 && p.entities && !limited) { limited = true; throw Object.assign(new Error('Too Many Requests'), { error_code: 429, parameters: { retry_after: 5 } }); }
+    return send(p);
+  };
+  const first = await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, gap: 0 });
+  assert.equal(first.limited, true);
+  assert.deepEqual(api.copies().map(p => p.chat_id), [5]);
+  await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, gap: 0 });
+  assert.deepEqual(api.copies().map(p => p.chat_id), [5, 6, 7]);
 });

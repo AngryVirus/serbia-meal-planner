@@ -1,11 +1,18 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {metaTag,policy} from './csp.mjs';
+import {budgetTable} from './budget-table.mjs';
+import {day} from './planner.js';
 import {fileURLToPath} from 'node:url';
 const root=path.dirname(fileURLToPath(import.meta.url)),out=path.join(root,'dist');
 await fs.rm(out,{recursive:true,force:true});
 await fs.mkdir(path.join(out,'data'),{recursive:true});
 for(const file of ['index.html','style.css','experience.css','quiz.js','kitchen.js','cook.js','stores.js','app.js','visuals.js','food-photos.js','planner.js','pantry.js','nutrition.js','shop-code.js','snacks.js','recipes-meat.js','recipes-fresh.js','recipes.js','recipes-extra.js','recipes-batch-2.js','recipes-batch-3.js','recipes-batch-4.js','recipes-batch-5.js','recipes-batch-6.js','more-recipes.js','icon.svg','manifest.webmanifest'])await fs.copyFile(path.join(root,file),path.join(out,file));
-await fs.copyFile(path.join(root,'data/catalog.json'),path.join(out,'data/catalog.json'));
+// The catalog, plus the budget each household is suggested: measured here, on the day's
+// prices (budget-table.mjs), so the suggestions follow the morning price refresh.
+const catalogData=JSON.parse(await fs.readFile(path.join(root,'data/catalog.json'),'utf8'));
+try{catalogData.budgets=budgetTable(catalogData,day());}catch(error){console.warn('No budget suggestions in this build: '+error.message);}
+await fs.writeFile(path.join(out,'data/catalog.json'),JSON.stringify(catalogData));
 await fs.cp(path.join(root,'assets'),path.join(out,'assets'),{recursive:true});
 // Version every page and module link so Telegram never mixes old and new files.
 const version=Date.now().toString(36);
@@ -19,7 +26,9 @@ for(const file of await fs.readdir(out)){
 // under a new address when a newer build is out.
 await fs.writeFile(path.join(out,'version.json'),JSON.stringify({v:version}));
 const check=`<script>(function(){var v='${version}';fetch('./version.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(!d||!d.v||d.v===v)return;var u=new URL(location.href);if(u.searchParams.get('v')===d.v)return;u.searchParams.set('v',d.v);location.replace(u.toString())}).catch(function(){})})()</script>`;
-for(const file of ['index.html']){const p=path.join(out,file),text=await fs.readFile(p,'utf8');const head=text.match(/<head[^>]*>/);if(!head)throw Error('No <head> in '+file);await fs.writeFile(p,text.replace(head[0],head[0]+check));}
+// The policy (csp.mjs) hashes the inline version check exactly as written here.
+const csp=metaTag(policy(check.slice('<script>'.length,-'</script>'.length)));
+for(const file of ['index.html']){const p=path.join(out,file),text=await fs.readFile(p,'utf8');const head=text.match(/<head[^>]*>/);if(!head)throw Error('No <head> in '+file);await fs.writeFile(p,text.replace(head[0],head[0]+csp+check));}
 // Offline: a service worker keeps the last loaded app, prices and pictures, so a
 // menu and shopping list open in the shop even without internet. Fresh files
 // always come first; the saved copy is used only when the network fails.

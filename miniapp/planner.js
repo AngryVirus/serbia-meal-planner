@@ -18,7 +18,7 @@ export function currentPrice(o,today=day()) {
 export function normalizeProfile(input={}){
  const p={...defaults,...input};
  const int=(v,a,b,d)=>Number.isFinite(Number(v))?Math.min(b,Math.max(a,Math.round(Number(v)))):d;
- p.adults=int(p.adults,1,6,2);p.children=int(p.children,0,6,0);p.days=int(p.days,1,7,7);p.budget=int(p.budget,500,100000,7000);p.maxMinutes=int(p.maxMinutes,15,60,45);
+ p.adults=int(p.adults,1,6,2);p.children=int(p.children,0,6,0);p.days=int(p.days,1,7,7);p.budget=int(p.budget,500,100000,7000);p.budgetAuto=Object.hasOwn(input??{},'budgetAuto')?input.budgetAuto===true:!Object.hasOwn(input??{},'budget');p.maxMinutes=int(p.maxMinutes,15,60,45);
  p.diet=['any','vegetarian','vegan'].includes(p.diet)?p.diet:'any';
  p.allergens=Array.isArray(p.allergens)?p.allergens.filter(x=>['gluten','milk','egg','nuts','soy','fish'].includes(x)):[];
  p.excluded=Array.isArray(p.excluded)?[...new Set(p.excluded.filter(k=>Object.hasOwn(ingredients,k)))]:[];
@@ -46,6 +46,27 @@ export function allowed(r,p){
  });
 }
 export const portions=p=>p.adults+p.children*0.65;
+// The budget the first screen suggests for a household, read off the table the build
+// measured (budget-table.mjs): by portions (adults + 0.65 per child), along the straight
+// line between the two measured households around it, and through the two nearest
+// beyond them. Days come from the nearest measured number of days. Only the middle food
+// level is measured, so the other levels get no suggestion.
+export function recommendedBudget(profile,budgets){
+ const p=normalizeProfile(profile);
+ if(!['auto','middle'].includes(p.quality)||!budgets?.rows)return null;
+ const measured=Object.keys(budgets.rows).map(Number).filter(d=>budgets.rows[d]?.length);
+ if(!measured.length)return null;
+ const days=measured.reduce((a,b)=>Math.abs(b-p.days)<Math.abs(a-p.days)?b:a),rows=[...budgets.rows[days]].sort((a,b)=>a.portions-b.portions),x=portions(p);
+ let rsd=rows[0].budget*x/rows[0].portions;
+ if(rows.length>1){
+  let i=rows.findIndex(r=>r.portions>=x);if(i===-1)i=rows.length-1;if(i===0)i=1;
+  const a=rows[i-1],b=rows[i];
+  rsd=b.portions>a.portions?a.budget+(x-a.portions)*(b.budget-a.budget)/(b.portions-a.portions):a.budget;
+ }
+ // Snacks: the table holds the week without them; one or two a day add the share the build measured.
+ const snacks=p.meals.filter(m=>mealType(m)==='snack').length;
+ return Math.min(100000,Math.max(500,Math.ceil(rsd*p.days/days*(budgets.snacks?.[snacks]??1)/500)*500));
+}
 // The same demand counted only for days from..to (0-based, inclusive).
 export function demandsFor(plan,p,from,to){return demands(plan.filter(s=>s.day>=from&&s.day<=to),p);}
 export function demands(plan,p){

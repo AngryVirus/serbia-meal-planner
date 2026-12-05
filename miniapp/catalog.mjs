@@ -99,3 +99,46 @@ export function dropImplausible(rows,share=0.25){
  const floor={};for(const [k,list] of Object.entries(by)){if(list.length<8)continue;list.sort((a,b)=>a-b);floor[k]=list[Math.floor((list.length-1)/4)]*share;}
  return rows.filter(r=>!(floor[r.ingredient]&&r.regular/r.amount<floor[r.ingredient]));
 }
+// Each store's new prices are checked against its own last published prices before they
+// replace them. A feed that changed shape (a column moved, prices in another unit, a
+// truncated file) moves the same products by large, one-sided amounts. Only the regular
+// price is compared, so a promotion never counts as a change; the comparison is per unit
+// (price ÷ amount), so a pack size change at the same price per unit is not a change.
+const productKey=r=>r.format+'|'+normalize(r.name);
+export function plausibleSource(rows,previous,{minPrevious=8,minCoverage=0.5,medianRange=[0.6,1.6],bigShare=0.1,big=3}={}){
+ if(previous.length<minPrevious)return {ok:true,reason:'too few published prices to compare'};
+ const before=new Map();for(const o of previous)if(!before.has(productKey(o)))before.set(productKey(o),o);
+ const ratios=[];
+ for(const r of rows){
+  const o=before.get(productKey(r));
+  if(o&&r.amount>0&&o.amount>0&&r.regular>0&&o.regular>0)ratios.push((r.regular/r.amount)/(o.regular/o.amount));
+ }
+ const coverage=ratios.length/before.size;
+ if(coverage<minCoverage)return {ok:false,reason:`only ${Math.round(coverage*100)} % of the published products are in the new list`};
+ const sorted=[...ratios].sort((a,b)=>a-b),n=sorted.length;
+ const median=n%2?sorted[(n-1)/2]:(sorted[n/2-1]+sorted[n/2])/2;
+ if(median<medianRange[0]||median>medianRange[1])return {ok:false,reason:`typical price moved ×${median.toFixed(2)}, outside ×${medianRange[0]}–×${medianRange[1]}`};
+ const moved=ratios.filter(x=>x>big||x<1/big).length;
+ if(moved/n>bigShare)return {ok:false,reason:`${moved} of ${n} products changed more than ${big}× at once`};
+ return {ok:true,reason:'ok'};
+}
+// The catalog to publish. A store whose new prices pass the check is replaced. A store that
+// failed to download, or failed the check, keeps its last published rows; the app hides rows
+// two days after their date, so a store cannot stay wrong for long.
+export function publishedCatalog(snapshot,previous){
+ const priorOffers=previous?.offers||[],priorSources=previous?.sources||[];
+ const rows=dropImplausible(snapshot.sources.flatMap(s=>catalogRows(s.offers,s.source)));
+ const offers=[],sources=[],held=[];
+ for(const s of snapshot.sources){
+  const alias=s.source.alias,mine=rows.filter(r=>r.source===alias);
+  const check=plausibleSource(mine,priorOffers.filter(o=>o.source===alias));
+  if(!check.ok){held.push({source:alias,reason:check.reason});continue;}
+  offers.push(...mine);
+  sources.push({alias,name:s.source.name,date:s.date,count:mine.length,url:`https://data.gov.rs/sr/datasets/${s.source.id}/`});
+ }
+ const keep=new Set([...held.map(h=>h.source),...(snapshot.failures||[]).map(f=>f.source)]);
+ offers.push(...priorOffers.filter(o=>keep.has(o.source)));
+ sources.push(...priorSources.filter(s=>keep.has(s.alias)));
+ const failures=[...(snapshot.failures||[]),...held.map(h=>({source:h.source,reason:'implausible: '+h.reason}))];
+ return {offers,sources,failures,held};
+}

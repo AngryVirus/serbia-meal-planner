@@ -11,6 +11,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   remind:
+    # The reminder job uses the bot token, so it runs from main only. The environment must not
+    # require reviewers: the weekly run has to go without manual approval.
+    if: github.ref == 'refs/heads/main'
+    environment: meal-planner-production
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -37,6 +37,8 @@ jobs:
           path: miniapp/dist
   deploy:
     needs: build
+    # Pages is published from main only, whichever branch started the run by hand.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

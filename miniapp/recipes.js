@@ -176,4 +176,4 @@ for(const r of recipes){
  r.items=Object.fromEntries(Object.entries(r.items).map(([key,n])=>[key,key==='egg'?Math.round(n*f):key==='salt'?n:Math.round(n*f/5)*5||n]));
 }
 export const recipeById=Object.fromEntries(recipes.map(r=>[r.id,r]));
-export const defaults={adults:2,children:0,days:7,budget:7000,diet:'any',allergens:[],stores:['lidl','maxi','idea','gomex'],maxMinutes:45,methods:Object.keys(cookingMethods),meals:['breakfast','lunch','dinner'],pantry:{},shopping:'multiple',likes:[],dislikes:[]};
+export const defaults={adults:2,children:0,days:7,budget:7000,budgetAuto:true,diet:'any',allergens:[],stores:['lidl','maxi','idea','gomex'],maxMinutes:45,methods:Object.keys(cookingMethods),meals:['breakfast','lunch','dinner'],pantry:{},shopping:'multiple',likes:[],dislikes:[]};
