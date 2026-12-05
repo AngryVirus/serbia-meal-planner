@@ -304,12 +304,11 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .week-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;min-height:52px;padding:6px 0}
 .week-tabs .day-word{color:inherit;font-size:.625rem;font-weight:600;letter-spacing:.02em;opacity:.75;line-height:1.1}
 .week-tabs .day-num{font-size:1.125rem;font-weight:700;line-height:1.1}
-.week-tabs button[aria-selected=true] .day-word{color:#fff;opacity:.85}
 /* Liquid-glass lens over the chosen day: slides between days and slightly magnifies the label. */
 .week-tabs{position:relative;isolation:isolate}
 .week-tabs button{position:relative;z-index:2;transition:transform .35s cubic-bezier(.34,1.56,.64,1),color .25s}
 .week-tabs button[aria-selected=true]{background:transparent!important;box-shadow:none!important;color:#173a5e!important;transform:scale(1.14)}
-.week-tabs button[aria-selected=true] .day-word{color:#2c6aa0;opacity:1}
+.week-tabs button[aria-selected=true] .day-word{color:inherit;opacity:.75}
 .day-lens{position:absolute;top:0;left:0;z-index:1;border-radius:14px;pointer-events:none;
  background:linear-gradient(160deg,rgba(255,255,255,.75),rgba(255,255,255,.28) 55%,rgba(210,228,245,.45));
  -webkit-backdrop-filter:blur(6px) saturate(180%);backdrop-filter:blur(6px) saturate(180%);
