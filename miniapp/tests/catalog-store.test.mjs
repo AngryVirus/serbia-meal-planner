@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, readFile, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validateCatalog, selectPrevious, commitVerifiedCatalog, knownSources } from '../catalog-verify.mjs';
+import { validateCatalog, selectPrevious, commitVerifiedCatalog, knownSources, LIMITS } from '../catalog-verify.mjs';
 import { publishedCatalog } from '../catalog.mjs';
 
 const known = await knownSources();
@@ -45,7 +45,7 @@ const broken = {
   'a date that does not exist': d => { d.offers[0].date = '2026-02-30'; },
   'a price count that does not match': d => { d.sources[0].count += 1; },
   'a different schema': d => { d.schema = 2; },
-  'too many prices': d => { d.offers = Array.from({ length: 5001 }, () => d.offers[0]); },
+  'too many prices': d => { d.offers = Array.from({ length: LIMITS.offers + 1 }, () => d.offers[0]); },
 };
 for (const [name, mutate] of Object.entries(broken)) {
   test(`a catalog with ${name} is refused`, () => {

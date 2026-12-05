@@ -34,7 +34,7 @@ jobs:
       - name: Fetch the catalog that is live on Pages
         run: |
           url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/catalog.json"
-          curl --fail --silent --show-error --location --max-time 60 --max-filesize 3000000 --output "$RUNNER_TEMP/live-catalog.json" "$url" || echo "::warning::The live catalog could not be read"
+          curl --fail --silent --show-error --location --max-time 60 --max-filesize 20000000 --output "$RUNNER_TEMP/live-catalog.json" "$url" || echo "::warning::The live catalog could not be read"
       - name: Restore the last saved catalog (optional)
         id: saved
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

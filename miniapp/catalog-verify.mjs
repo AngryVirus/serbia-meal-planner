@@ -10,7 +10,7 @@ import {ingredients} from './recipes.js';
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const DAY=24*3600*1000;
-export const LIMITS={bytes:2_000_000,offers:5000,sources:20,failures:50,amount:10000,regular:50_000_000};
+export const LIMITS={bytes:20_000_000,offers:50_000,sources:20,failures:50,amount:10000,regular:50_000_000};
 const TOP_KEYS=['schema','fetchedAt','license','sources','failures','offers'];
 const SOURCE_KEYS=['alias','name','date','count','url'];
 const OFFER_KEYS=['ingredient','amount','source','store','format','name','regular','discount','begin','end','date','loose'];
@@ -131,7 +131,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
   if(command==='check'){
     const {data,reason}=await readCandidate(args[0],known,Date.now());
     if(!data){console.error(`Catalog refused: ${reason}`);process.exit(1);}
-    console.log(JSON.stringify({ok:true,...summarize(data)}));
+    console.log(JSON.stringify({ok:true,bytes:(await fs.stat(args[0])).size,...summarize(data)}));
   }else if(command==='select'){
     const [output,...candidates]=args;
     const result=await selectPrevious(output,candidates,{known});
