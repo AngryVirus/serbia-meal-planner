@@ -23,23 +23,8 @@ function fakeApi() {
 const privateMessage = (uid, text) => ({ message: { message_id: 10, chat: { id: uid, type: 'private' }, from: { id: uid }, text } });
 const privateCallback = (uid, data) => ({ callback_query: { id: 'cb1', from: { id: uid }, data, message: { message_id: 11, chat: { id: uid, type: 'private' } } } });
 
-// Tables of the old deals bot, with the columns the erasure reads (same definitions as in that bot).
-const OLD_TABLES = [
-  'CREATE TABLE sd_users(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 0,blocked INTEGER NOT NULL DEFAULT 0,payload TEXT NOT NULL DEFAULT \'{}\')',
-  'CREATE TABLE sd_watches(uid INTEGER NOT NULL,product TEXT NOT NULL,name TEXT NOT NULL,baseline INTEGER NOT NULL,PRIMARY KEY(uid,product))',
-  'CREATE TABLE sd_queue(id INTEGER PRIMARY KEY AUTOINCREMENT,uid INTEGER NOT NULL,product TEXT NOT NULL,price INTEGER NOT NULL,offer TEXT NOT NULL)',
-  'CREATE TABLE sd_basket(uid INTEGER NOT NULL,id TEXT NOT NULL,query TEXT NOT NULL,product TEXT,name TEXT,quantity INTEGER NOT NULL,PRIMARY KEY(uid,id))',
-  'CREATE TABLE sd_basket_filters(uid INTEGER NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(uid,id))',
-  'CREATE TABLE sd_basket_reports(uid INTEGER PRIMARY KEY,fingerprint TEXT NOT NULL,payload TEXT NOT NULL,expires INTEGER NOT NULL)',
-  'CREATE TABLE sd_rates(id TEXT PRIMARY KEY,n INTEGER NOT NULL,expires INTEGER NOT NULL)',
-  'CREATE TABLE sd_updates(id TEXT PRIMARY KEY,expires INTEGER NOT NULL)',
-  'CREATE TABLE sd_admin_records(kind TEXT NOT NULL,key TEXT NOT NULL,payload TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(kind,key))',
-  'CREATE TABLE sd_offers(x INTEGER)',
-];
-
-function fakeDb({ oldTables = true } = {}) {
+function fakeDb() {
   const connection = new DatabaseSync(':memory:');
-  if (oldTables) for (const sql of OLD_TABLES) connection.exec(sql);
   const bind = (params = {}) => Object.fromEntries(Object.entries(params).map(([k, v]) => [k.replace(/^:/, ''), v]));
   return {
     connection,
@@ -62,19 +47,6 @@ async function seedFeatures(db, uid, { paying = false } = {}) {
   await db.run('INSERT INTO mp_rate(uid,win,n) VALUES(:u,1,1)', { ':u': uid });
   await db.run('INSERT INTO mp_invoices(uid,nonce,post,at) VALUES(:u,:n,1,1)', { ':u': uid, ':n': 'n' + uid });
   if (paying) await db.run("INSERT INTO mp_payments(charge,uid,amount,post,at,refunded,status) VALUES(:c,:u,50,1,1,0,'paid')", { ':c': 'charge' + uid, ':u': uid });
-}
-
-// Rows of this person in the old deals-bot tables.
-async function seedOld(db, uid) {
-  await db.run('INSERT INTO sd_users(id) VALUES(:u)', { ':u': uid });
-  await db.run("INSERT INTO sd_watches(uid,product,name,baseline) VALUES(:u,'p','n',1)", { ':u': uid });
-  await db.run("INSERT INTO sd_queue(uid,product,price,offer) VALUES(:u,'p',1,'o')", { ':u': uid });
-  await db.run("INSERT INTO sd_basket(uid,id,query,product,name,quantity) VALUES(:u,'b1','q',NULL,NULL,1)", { ':u': uid });
-  await db.run("INSERT INTO sd_basket_filters(uid,id,payload) VALUES(:u,'b1','{}')", { ':u': uid });
-  await db.run("INSERT INTO sd_basket_reports(uid,fingerprint,payload,expires) VALUES(:u,'f','{}',1)", { ':u': uid });
-  await db.run('INSERT INTO sd_rates(id,n,expires) VALUES(:id,1,1)', { ':id': 'search:' + uid });
-  await db.run('INSERT INTO sd_updates(id,expires) VALUES(:id,1)', { ':id': uid + ':x' });
-  await db.run("INSERT INTO sd_admin_records(kind,key,payload,at) VALUES('ad_delivery',:k,'{}',1)", { ':k': '9:' + uid });
 }
 
 const left = (db, sql) => db.connection.prepare(sql).get().n;
@@ -120,9 +92,9 @@ test('group chats and bots are ignored', async () => {
 
 test('the old bulk wipe command is gone: nobody gets their data deleted by it', async () => {
   const api = fakeApi(), db = fakeDb();
-  await seedOld(db, 5);
+  await seedFeatures(db, 5);
   await handlePlannerUpdate(privateMessage(OWNER_ID, '/wipe_user_data CONFIRM'), { db, api });
-  assert.equal(db.count('sd_users'), 1);
+  assert.equal(left(db, 'SELECT COUNT(*) AS n FROM mp_reminders WHERE id=5'), 1);
   assert.match(api.calls.at(-1)[1].text, /План питания/, 'the owner gets the normal answer');
 });
 
@@ -141,7 +113,7 @@ test('/privacy shows what is stored and asks before anything is deleted', async 
   await handlePlannerUpdate(privateMessage(5, '/privacy'), { db, api });
   const notice = api.calls.at(-1)[1];
   assert.match(notice.text, /Ваши данные и конфиденциальность/);
-  assert.match(notice.text, /прежним ботом скидок/, 'the notice names the old deals-bot records that may remain');
+  assert.doesNotMatch(notice.text, /скидок|прежн/, 'the notice does not mention any earlier bot');
   assert.equal(notice.reply_markup.inline_keyboard[0][0].callback_data, ERASE_ASK);
   await handlePlannerUpdate(privateCallback(5, ERASE_ASK), { db, api });
   const question = api.calls.at(-1)[1];
@@ -157,14 +129,10 @@ test('/privacy shows what is stored and asks before anything is deleted', async 
   assert.match(api.calls.at(-1)[1].text, /\/privacy/, 'the help text points to the notice');
 });
 
-test('erasing removes only that person\'s own rows; payments, bans, owner and public data stay', async () => {
+test('erasing removes only that person\'s own rows; payments and public data stay', async () => {
   const db = fakeDb();
   await seedFeatures(db, 5, { paying: true });
-  await seedOld(db, 5);
   await seedFeatures(db, 7);
-  await seedOld(db, 7);
-  await db.run("INSERT INTO sd_admin_records(kind,key,payload,at) VALUES('ban','5','{}',1)", {});
-  await db.run('INSERT INTO sd_offers(x) VALUES (1)', {});
   const api = fakeApi();
   await handlePlannerUpdate(privateCallback(5, await yesButton(db, 5)), { db, api });
   assert.match(api.calls.at(-1)[1].text, /удалены/);
@@ -175,27 +143,14 @@ test('erasing removes only that person\'s own rows; payments, bans, owner and pu
     'SELECT COUNT(*) AS n FROM mp_optouts WHERE uid=5',
     'SELECT COUNT(*) AS n FROM mp_invoices WHERE uid=5',
     'SELECT COUNT(*) AS n FROM mp_rate WHERE uid=5',
-    'SELECT COUNT(*) AS n FROM sd_users WHERE id=5',
-    'SELECT COUNT(*) AS n FROM sd_watches WHERE uid=5',
-    'SELECT COUNT(*) AS n FROM sd_queue WHERE uid=5',
-    'SELECT COUNT(*) AS n FROM sd_basket WHERE uid=5',
-    'SELECT COUNT(*) AS n FROM sd_basket_filters WHERE uid=5',
-    'SELECT COUNT(*) AS n FROM sd_basket_reports WHERE uid=5',
-    "SELECT COUNT(*) AS n FROM sd_rates WHERE id='search:5'",
-    "SELECT COUNT(*) AS n FROM sd_updates WHERE id LIKE '5:%'",
-    "SELECT COUNT(*) AS n FROM sd_admin_records WHERE kind='ad_delivery' AND key='9:5'",
   ]) assert.equal(left(db, sql), 0, sql);
-  // The paid "no ads" flag and the payment record stay; so does the ban record.
+  // The paid "no ads" flag and the payment record stay.
   assert.equal(left(db, 'SELECT COUNT(*) AS n FROM mp_payments WHERE uid=5'), 1);
   assert.equal(left(db, 'SELECT COUNT(*) AS n FROM mp_prefs WHERE id=5 AND no_ads=1 AND blocked=0'), 1);
-  assert.equal(left(db, "SELECT COUNT(*) AS n FROM sd_admin_records WHERE kind='ban' AND key='5'"), 1);
   // Person 7 and the public tables are untouched.
   assert.equal(left(db, 'SELECT COUNT(*) AS n FROM mp_reminders WHERE id=7'), 1);
   assert.equal(left(db, 'SELECT COUNT(*) AS n FROM mp_invoices WHERE uid=7'), 1);
   assert.equal(left(db, 'SELECT COUNT(*) AS n FROM mp_activity WHERE id=7'), 1);
-  assert.equal(left(db, 'SELECT COUNT(*) AS n FROM sd_users WHERE id=7'), 1);
-  assert.equal(left(db, "SELECT COUNT(*) AS n FROM sd_admin_records WHERE kind='ad_delivery' AND key='9:7'"), 1);
-  assert.equal(db.count('sd_offers'), 1);
 });
 
 test('one person\'s erase button never touches someone else\'s data', async () => {
@@ -215,12 +170,11 @@ test('erasing turns the weekly reminder off', async () => {
   assert.equal(await reminderActive(db, 5), false);
 });
 
-test('tables that no longer exist are skipped and the rest is erased', async () => {
-  const db = fakeDb({ oldTables: false });
+test('a table that does not exist yet is skipped and the rest is erased', async () => {
+  const db = fakeDb();
   await seedFeatures(db, 5);
   const result = await eraseOwnData(db, 5);
-  assert(result.skipped.includes('sd_users'));
-  assert(result.skipped.includes('sd_basket'));
+  assert(result.skipped.includes('mp_erase'), 'mp_erase is created only when someone asks to erase');
   assert(result.cleared.includes('mp_reminders'));
   assert.equal(left(db, 'SELECT COUNT(*) AS n FROM mp_reminders WHERE id=5'), 0);
 });

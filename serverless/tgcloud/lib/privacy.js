@@ -15,7 +15,6 @@ export const PRIVACY_TEXT = [
   '• если вы отключили рекламу за звёзды, — отметка об этом, запись об оплате и служебная запись о последнем счёте;',
   '• нажатия на ссылки в рассылках;',
   '• служебные записи: число ваших сообщений за последнюю минуту (очищается раз в неделю) и номера обработанных сообщений Telegram (7 дней), чтобы одно сообщение не обрабатывалось дважды;',
-  '• если вы пользовались прежним ботом скидок, — его записи, если они ещё есть в базе: корзина с поисковыми запросами, наблюдения за ценами, очередь уведомлений и настройки.',
   '',
   'Чего бот не хранит: меню, рецепты, список покупок и настройки приложения. Они остаются в браузере вашего устройства, приложение не отправляет их на сервер. В этом боте текст ваших сообщений (кроме команд и кнопок) не сохраняется. Текст /paysupport передаётся владельцу в Telegram и в базе не остаётся.',
   '',
@@ -31,7 +30,7 @@ export const PRIVACY_TEXT = [
 export const ERASE_QUESTION = [
   '<b>Удалить ваши данные?</b>',
   '',
-  'Будут удалены: напоминание, даты визитов и число списков, отметки о нажатиях на ссылки в рассылках, служебная запись о счёте за рекламу и записи прежнего бота скидок, если они остались: корзина, наблюдения за ценами, очередь уведомлений и настройки.',
+  'Будут удалены: напоминание, даты визитов и число списков, отметки о нажатиях на ссылки в рассылках и служебная запись о счёте за рекламу.',
   '',
   'Записи об оплатах и оплаченная отметка «реклама отключена» останутся. Отменить удаление будет нельзя.',
 ].join('\n');
@@ -60,9 +59,9 @@ export async function confirmErase(db, uid, token, now = Date.now()) {
   return row?.used === mark;
 }
 
-// One step per table. A table that does not exist (old deals-bot tables may be gone
-// from this database) is skipped. Any other error stops the erasure, and it can be
-// run again: deleting twice changes nothing.
+// One step per table. A table that does not exist yet (some are created on first use)
+// is skipped. Any other error stops the erasure, and it can be run again: deleting
+// twice changes nothing.
 function steps(u) {
   return [
     ['mp_reminders', 'DELETE FROM mp_reminders WHERE id=:u', { ':u': u }],
@@ -76,15 +75,6 @@ function steps(u) {
     // Someone who paid for "no ads" keeps that flag (their payment record is kept too).
     ['mp_prefs', 'DELETE FROM mp_prefs WHERE id=:u AND COALESCE(no_ads,0)=0', { ':u': u }],
     ['mp_prefs', 'UPDATE mp_prefs SET blocked=0 WHERE id=:u', { ':u': u }],
-    ['sd_basket_reports', 'DELETE FROM sd_basket_reports WHERE uid=:u', { ':u': u }],
-    ['sd_watches', 'DELETE FROM sd_watches WHERE uid=:u', { ':u': u }],
-    ['sd_queue', 'DELETE FROM sd_queue WHERE uid=:u', { ':u': u }],
-    ['sd_basket_filters', 'DELETE FROM sd_basket_filters WHERE uid=:u', { ':u': u }],
-    ['sd_basket', 'DELETE FROM sd_basket WHERE uid=:u', { ':u': u }],
-    ['sd_rates', 'DELETE FROM sd_rates WHERE id=:key', { ':key': 'search:' + u }],
-    ['sd_updates', 'DELETE FROM sd_updates WHERE id LIKE :prefix', { ':prefix': u + ':%' }],
-    ['sd_admin_records', "DELETE FROM sd_admin_records WHERE (kind='ad_delivery' AND key LIKE :delivery) OR (kind='ad_target' AND key LIKE :target)", { ':delivery': '%:' + u, ':target': '%:' + String(u).padStart(20, '0') }],
-    ['sd_users', 'DELETE FROM sd_users WHERE id=:u', { ':u': u }],
   ];
 }
 
