@@ -33,7 +33,9 @@ export const POSTS_COMMAND = '/posts';
 export const NEWS_COMMAND = '/post', AD_COMMAND = '/ad', CANCEL_COMMAND = '/cancel';
 export const NO_ADS = 'na';
 export const BATCH = 100;
-export const SEND_TIMEOUT_MS = 15000;
+export const SEND_TIMEOUT_MS = 10000;
+// One call sends for at most this long, so it can finish and update the owner's message before the runtime stops it.
+export const SEND_BUDGET_MS = 20000;
 const DAY = 24 * 3600 * 1000;
 
 export async function ensureBroadcastTables(db) {
@@ -208,7 +210,8 @@ function progressText(post, left) {
 }
 
 // Sends the next batch. A lock stops two taps from sending the same batch twice.
-export async function sendBatch({ db, api, postId, ownerId, now = Date.now(), batch = BATCH, gap = 40, timeoutMs = SEND_TIMEOUT_MS }) {
+export async function sendBatch({ db, api, postId, ownerId, now = Date.now(), batch = BATCH, gap = 40, timeoutMs = SEND_TIMEOUT_MS, budgetMs = SEND_BUDGET_MS }) {
+  const started = Date.now();
   // A failed clean-up is simply retried on the next batch; it must not stop the send.
   await pruneOldClicks(db, now).catch(() => {});
   await prunePayments(db, now).catch(() => {});
@@ -222,6 +225,8 @@ export async function sendBatch({ db, api, postId, ownerId, now = Date.now(), ba
   // over (it went stale during a slow request) cannot move the cursor or the counts any more.
   for (const { id } of users) {
     if (post.lock !== token) break;
+    // Out of time for this call: stop here, the rest is sent by the "Продолжить" button.
+    if (Date.now() - started > budgetMs) break;
     // Move the cursor to this person, but only while we still hold the lock. Then read it back:
     // if it did not move, another worker owns the post now, and this person is not sent to.
     await db.run('UPDATE mp_posts SET cursor=:c WHERE id=:id AND lock=:t', { ':c': id, ':id': postId, ':t': token });

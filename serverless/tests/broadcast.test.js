@@ -171,6 +171,17 @@ test('a Telegram request that never answers is timed out and the batch goes on',
   assert.equal(r.post.state, 'done');
 });
 
+test('a call out of time stops early and leaves the rest for the next press', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5, 6, 7]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending' WHERE id=1", {});
+  const r = await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, gap: 0, budgetMs: -1 });
+  assert.deepEqual([r.post.sent, r.left, r.post.lock], [0, 3, 0]);
+  assert.equal(r.post.state, 'sending');
+});
+
 test('/posts offers a button to resume a post stuck in sending', async () => {
   const db = fakeDb(), api = fakeApi();
   await users(db, api, [5]);
