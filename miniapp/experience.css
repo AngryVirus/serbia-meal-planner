@@ -300,3 +300,8 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 /* Pantry products folded by category, like the «Не люблю» groups. */
 .pantry-category.dislike-group{margin-bottom:10px}
 .pantry-category.dislike-group .pantry-tiles{padding:4px 12px 14px}
+/* Day tabs: small «День» over a big number, so the label never wraps on narrow phones. */
+.week-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;min-height:52px;padding:6px 0}
+.week-tabs .day-word{color:inherit;font-size:.625rem;font-weight:600;letter-spacing:.02em;opacity:.75;line-height:1.1}
+.week-tabs .day-num{font-size:1.125rem;font-weight:700;line-height:1.1}
+.week-tabs button[aria-selected=true] .day-word{color:#fff;opacity:.85}
