@@ -296,8 +296,9 @@ export async function handleOwnerBroadcast({ db, api, msg, cb, ownerId, now = Da
         r = await sendBatch({ db, api, postId: post.id, ownerId, now });
       } catch (error) {
         // Say what happened instead of leaving the owner's message unchanged.
-        console.error('broadcast: resume failed', { message: String(error?.message || '').slice(0, 160) });
-        await send('⚠️ Не получилось продолжить рассылку. Попробуйте ещё раз через минуту.');
+        const reason = String(error?.message || error || '').slice(0, 160);
+        console.error('broadcast: resume failed', { message: reason });
+        await send(`⚠️ Не получилось продолжить рассылку. Попробуйте ещё раз через минуту.\n\nПричина: <code>${esc(reason)}</code>`);
         return true;
       }
       if (r.busy) { await send('Рассылка уже отправляется. Подождите пару минут и нажмите «Продолжить» снова.'); return true; }
