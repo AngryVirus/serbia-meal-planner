@@ -13,7 +13,7 @@ export async function handle(db, input) {
   const rowsOf = (v) => (Array.isArray(v) ? v : []);
   if (op === 'tables') return listTables(db);
   if (op === 'count') return countRows(db, input.table);
-  if (op === 'page') return pageRows(db, input.table, Number(input.offset) || 0, Math.min(Number(input.limit) || 500, 500));
+  if (op === 'page') return pageRows(db, input.table, Number(input.after) || 0, Math.min(Number(input.limit) || 200, 200));
   if (op === 'create') return createTable(db, input.table, input.sql);
   if (op === 'insert') return insertRows(db, input.table, rowsOf(input.rows));
   if (op === 'append') return appendRows(db, input.table, rowsOf(input.rows));
@@ -34,11 +34,17 @@ export async function countRows(db, name) {
   return Number(row.n);
 }
 
-export async function pageRows(db, name, offset, limit) {
-  return db.all(
-    `SELECT * FROM ${quote(name)} ORDER BY rowid LIMIT :limit OFFSET :offset`,
-    { ':limit': limit, ':offset': offset }
+// Keyset paging: each page reads only its own rows (OFFSET would re-read every earlier row,
+// which the platform caps per run). Returns the rows and the rowid to continue after.
+export async function pageRows(db, name, afterRowid, limit) {
+  const rows = await db.all(
+    `SELECT rowid AS _rid, * FROM ${quote(name)} WHERE rowid > :after ORDER BY rowid LIMIT :limit`,
+    { ':after': afterRowid, ':limit': limit }
   );
+  return {
+    rows: rows.map(({ _rid, ...row }) => row),
+    last: rows.length ? rows[rows.length - 1]._rid : afterRowid,
+  };
 }
 
 // Restore step 1: create a table from its stored CREATE statement, only if it is missing.

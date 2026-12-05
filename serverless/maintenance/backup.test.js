@@ -9,6 +9,9 @@ import { join, resolve } from 'node:path';
 import { handle } from './dump-core.js';
 import { makeCall, dumpAll, verifyDump, restoreDump, assertOutsideRepo, appIdOf } from './backup.mjs';
 
+// A platform stand-in whose answers come from `impl(args)`; used to inject failures.
+const apiWith = (impl) => ({ runFunction: async (t, n, s, args) => ({ result: await impl(args) }) });
+
 const bind = (p = {}) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k.replace(/^:/, ''), v]));
 function shim(connection) {
   return {
@@ -22,15 +25,16 @@ function fakeApi(connection) {
   const db = shim(connection);
   return {
     runFunction: async (token, name, sources, args, ctx) => {
-      assert.equal(name, 'endpoints/backup-dump');
+      assert.equal(name, 'endpoints/backup_dump');
       assert.equal(ctx.ownerRun, true);
-      assert.ok(sources['maintenance/dump-core'], 'the core module is sent with the run');
+      assert.ok(sources['lib/backup_core'], 'the core module is sent with the run');
       return { result: await handle(db, args) };
     },
   };
 }
 const TEST_APP = '1';   // the app id of the test token used below
-const call = (connection) => makeCall(fakeApi(connection), `app${TEST_APP}:TESTTOKEN`);
+// Pacing is switched off in the offline tests (the real pace is 6 seconds between calls).
+const call = (connection) => makeCall(fakeApi(connection), `app${TEST_APP}:TESTTOKEN`, { interval: 0 });
 
 function sampleDb() {
   const c = new DatabaseSync(':memory:');
@@ -68,6 +72,7 @@ test('a dump holds every table, all rows (including more than one page), and a m
   const prefs = JSON.parse(await readFile(join(dir, 'mp_prefs.json'), 'utf8'));
   assert.equal(prefs.length, 1234);
   assert.equal(prefs[1233].name, 'user 1234');
+  assert.deepEqual(Object.keys(prefs[0]), ['uid', 'name', 'flag'], 'no paging column is written to the dump');
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -147,12 +152,62 @@ test('a dump sends only reading operations to the database', async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+test('a network error is retried up to two times, other platform errors are not', async () => {
+  const source = sampleDb();
+  let n = 0;
+  const flaky = makeCall(apiWith(async (args) => { n++; if (n <= 2) throw Error('fetch failed'); return handle(shim(source), args); }),
+    'app1:T', { interval: 0 }, { retryWaitMs: 0 });
+  assert.equal((await flaky({ op: 'tables' })).length, 3);
+  assert.equal(n, 3);
+
+  let m = 0;
+  const always = makeCall(apiWith(async () => { m++; throw Error('ECONNRESET'); }), 'app1:T', { interval: 0 }, { retryWaitMs: 0 });
+  await assert.rejects(always({ op: 'tables' }), /ECONNRESET/);
+  assert.equal(m, 3);
+
+  let k = 0;
+  const platform = makeCall(apiWith(async () => { k++; throw Error('Sqlite query rows_read limit exceeded'); }), 'app1:T', { interval: 0 }, { retryWaitMs: 0 });
+  await assert.rejects(platform({ op: 'tables' }), /rows_read/);
+  assert.equal(k, 1);
+});
+
+test('a request with no answer times out and is retried', async () => {
+  let attempts = 0;
+  const hang = makeCall(apiWith(() => { attempts++; return new Promise(() => {}); }),
+    'app1:T', { interval: 0 }, { timeoutMs: 20, retries: 2, retryWaitMs: 0 });
+  await assert.rejects(hang({ op: 'tables' }), /No answer from the platform/);
+  assert.equal(attempts, 3);
+});
+
+test('an interrupted dump resumes: tables already saved and checked are not read again', async () => {
+  const dir = await tempDir();
+  const source = sampleDb();
+  const real = call(source);
+  await assert.rejects(dumpAll(async (args) => {
+    if (args.op === 'page' && args.table === 'mp_prefs') throw Error('connection lost mid-table');
+    return real(args);
+  }, dir, { appId: TEST_APP }), /connection lost/);
+  const pagedTables = [];
+  const m = await dumpAll(async (args) => { if (args.op === 'page') pagedTables.push(args.table); return real(args); }, dir, { appId: TEST_APP });
+  assert.deepEqual([...new Set(pagedTables)], ['mp_prefs']);
+  assert.equal(m.tables.find((t) => t.name === 'mp_prefs').rows, 1234);
+  assert.equal((await verifyDump(real, dir)).ok, true);
+  await rm(dir, { recursive: true, force: true });
+});
+
+test('a folder holding another app\'s dump is refused', async () => {
+  const dir = await tempDir();
+  await dumpAll(call(sampleDb()), dir, { appId: '777' });
+  await assert.rejects(dumpAll(call(sampleDb()), dir, { appId: TEST_APP }), /holds a dump of app 777/);
+  await rm(dir, { recursive: true, force: true });
+});
+
 test('the reading operations never change data', async () => {
   const source = sampleDb();
   const db = shim(source);
   const before = source.prepare('SELECT COUNT(*) AS n FROM mp_prefs').get().n;
   await handle(db, { op: 'tables' });
   await handle(db, { op: 'count', table: 'mp_prefs' });
-  await handle(db, { op: 'page', table: 'mp_prefs', offset: 0, limit: 500 });
+  await handle(db, { op: 'page', table: 'mp_prefs', after: 0, limit: 200 });
   assert.equal(source.prepare('SELECT COUNT(*) AS n FROM mp_prefs').get().n, before);
 });
