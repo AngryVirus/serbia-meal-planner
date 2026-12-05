@@ -163,7 +163,8 @@ export function generatePlan(profile,catalog,seed=0,today=day()){
  const lately={};p.recent.forEach((w,i)=>{for(const id of w)lately[id]=Math.max(lately[id]||0,[30000,24000,18000,13000,9000,6000,4000,2000][i]);});
  // Meat dishes step back half as much: there are fewer of them, and a meal without meat is worse than a repeat.
  const meatish=r=>['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna','sausage'].some(k=>r.items[k]);
- const taste=r=>(lately[r.id]||0)*(p.diet==='any'&&meatish(r)?0.45:1)-fromHome(r)+(p.likes.includes(r.id)?-30000:0)+(p.dislikes.includes(r.id)?3e7:0)+mainKeys(r).reduce((s,k)=>s+(likedKeys.has(k)?-8000:0)+(dislikedKeys.has(k)?8000:0),0);
+ // Liked dishes come back sooner: the penalty for a recent menu is lower for them.
+ const taste=r=>(lately[r.id]||0)*(p.diet==='any'&&meatish(r)?0.45:1)*(p.likes.includes(r.id)?0.4:1)-fromHome(r)+(p.likes.includes(r.id)?-30000:0)+(p.dislikes.includes(r.id)?3e7:0)+mainKeys(r).reduce((s,k)=>s+(likedKeys.has(k)?-8000:0)+(dislikedKeys.has(k)?8000:0),0);
  // Balanced, not merely cheapest: spend toward the budget, keep protein in main
  // meals, sensible portions and different main products from meal to meal.
  const meats=['chicken','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna'],budget=p.budget*100,slots=p.days*p.meals.length,protein=['chicken','egg','cheese','beans','lentils','sausage','mince','pork','beef','cevapi','pljeskavica','grillSausage','bacon','fish','tuna'];

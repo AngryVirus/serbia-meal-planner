@@ -291,3 +291,12 @@ body.has-nav .start-cta{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px
 .leftover-panel{margin-bottom:14px}.leftover-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .leftover-chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid #c9dbe8;background:#eef5fa;color:var(--text,#1d2b3a);font-size:.8125rem;font-weight:600}
 .leftover-chip span{font-size:1.1rem;color:var(--muted);line-height:1}
+/* Wide last kitchen card ("Без готовки"): picture on the left, name and hint stacked on the right. */
+.kitchen-grid .kitchen-option:last-child:nth-child(odd){grid-template-columns:84px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:16px;row-gap:4px}
+.kitchen-grid .kitchen-option:last-child:nth-child(odd) .kitchen-art{grid-row:1/3;grid-column:1;margin:0;align-self:center}
+.kitchen-grid .kitchen-option:last-child:nth-child(odd) strong{grid-column:2;align-self:end}
+.kitchen-grid .kitchen-option:last-child:nth-child(odd) small{grid-column:2;align-self:start}
+.liked-tag{color:#b8333f;font-weight:600;white-space:nowrap}
+/* Pantry products folded by category, like the «Не люблю» groups. */
+.pantry-category.dislike-group{margin-bottom:10px}
+.pantry-category.dislike-group .pantry-tiles{padding:4px 12px 14px}

@@ -56,12 +56,11 @@ test('user can configure, generate, replace, inspect and check off shopping item
  input('#pantry-search','mleko');assert.equal(w.document.querySelector('.pantry-tile:not([hidden])').dataset.pantryOpen,'milk');
  input('#pantry-search','несуществующий');assert.equal(w.document.querySelector('#pantry-no-results').hidden,false);
  click('[data-clear-search]');assert.equal(w.document.querySelectorAll('.pantry-tile:not([hidden])').length,Object.keys(ingredients).length);
- click('[data-category="grains"]');assert.equal(w.document.querySelectorAll('.pantry-tile').length,8);
+ assert.equal(w.document.querySelectorAll('[data-group="pantry-grains"] .pantry-tile').length,8);assert.equal(w.document.querySelectorAll('details.pantry-category').length>3,true);
  click('[data-pantry-open="rice"]');assert.equal(JSON.parse(w.localStorage.getItem('dobar-plan-v1')).profile.pantry.rice,1);
 assert.match(w.document.querySelector('[data-pantry-open="rice"]').textContent,/Есть дома/);
-click('[data-category="fruit"]');click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getItem('dobar-plan-v1')).profile.pantry.apple,1);
+click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getItem('dobar-plan-v1')).profile.pantry.apple,1);
 click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getItem('dobar-plan-v1')).profile.pantry.apple,undefined);
- click('[data-category="all"]');
  click('[data-action="generate"]');await new Promise(r=>setTimeout(r,2500));
  assert.equal(w.document.querySelector('#main').hasAttribute('aria-busy'),false);
  assert.equal(w.location.hash,'#ready');click('[data-route="plan"]');await settle();assert.equal(w.document.querySelectorAll('.meal-card').length,3);
