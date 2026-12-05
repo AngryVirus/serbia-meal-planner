@@ -79,6 +79,34 @@ test('a store that failed to download keeps its last published rows', () => {
   assert.deepEqual(next.failures, [{ source: 'bad', reason: 'http_503' }]);
 });
 
+test('sequential updates: a held store is compared again the next day with its kept rows, then recovers', () => {
+  const day1 = publishedCatalog(snapshot('2026-12-04'), null);
+  const day2 = publishedCatalog(snapshot('2026-12-05', { good: 1, bad: 100 }), { offers: day1.offers, sources: day1.sources });
+  assert.deepEqual(day2.held.map(h => h.source), ['bad'], 'day 2: the feed jumped ×100 and is held');
+  // Day 3 is normal again: the check runs against the rows kept from day 1, and the store is refreshed.
+  const day3 = publishedCatalog(snapshot('2026-12-06', { good: 1, bad: 1.02 }), { offers: day2.offers, sources: day2.sources });
+  assert.equal(day3.held.length, 0);
+  const bad = day3.offers.filter(o => o.source === 'bad');
+  assert.equal(bad.length, 12);
+  assert.ok(bad.every(o => o.date === '2026-12-06'), 'day 3: the store is published fresh again');
+});
+
+// The collector's real store identities (collector/sources.json), so the export's identity check accepts them.
+const REAL = { good: { alias: 'lidl', name: 'Lidl', id: '68f61917f9daecc02d803b84' }, bad: { alias: 'gomex', name: 'Gomex DOO', id: '68f76ce9f9a700f329626af1' } };
+const real = s => JSON.parse(JSON.stringify(s, (k, v) => {
+  if (k === 'alias' && REAL[v]) return REAL[v].alias;
+  if (k === 'name' && v === 'Good store') return REAL.good.name;
+  if (k === 'name' && v === 'Bad store') return REAL.bad.name;
+  if (k === 'id' && v === 'g1') return REAL.good.id;
+  if (k === 'id' && v === 'b1') return REAL.bad.id;
+  if (k === 'store' && v === 'Good store') return REAL.good.name;
+  if (k === 'store' && v === 'Bad store') return REAL.bad.name;
+  if (k === 'source' && REAL[v]) return REAL[v].alias;
+  return v;
+}));
+const realSnapshot = (day, opts) => real(snapshot(day, opts));
+const complete = (c, fetchedAt) => ({ schema: 1, fetchedAt, license: 'Serbian Open Data License', sources: c.sources, failures: c.failures, offers: c.offers });
+
 test('the export writes the guarded catalog and logs the held store', async () => {
   const { mkdtemp, writeFile, readFile } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
@@ -86,16 +114,16 @@ test('the export writes the guarded catalog and logs the held store', async () =
   const { execFileSync } = await import('node:child_process');
   const { fileURLToPath } = await import('node:url');
   const dir = await mkdtemp(join(tmpdir(), 'catalog-guard-'));
-  const first = publishedCatalog(snapshot('2026-12-04'), null);
+  const first = publishedCatalog(realSnapshot('2026-12-04'), null);
   const out = join(dir, 'catalog.json');
-  await writeFile(out, JSON.stringify({ offers: first.offers, sources: first.sources, failures: [] }));
+  await writeFile(out, JSON.stringify(complete(first, '2026-12-04T06:00:00+00:00')));
   const input = join(dir, 'snapshot.json');
-  await writeFile(input, JSON.stringify(snapshot('2026-12-05', { good: 1, bad: 100 })));
+  await writeFile(input, JSON.stringify(realSnapshot('2026-12-05', { good: 1, bad: 100 })));
   const exporter = join(dirname(fileURLToPath(import.meta.url)), '..', 'export-catalog.mjs');
   const log = execFileSync(process.execPath, [exporter, input, out], { encoding: 'utf8' });
   assert.match(log, /"status":"kept_previous"/);
   const written = JSON.parse(await readFile(out, 'utf8'));
-  assert.equal(written.offers.filter(o => o.source === 'bad').length, 12);
-  assert.ok(written.offers.filter(o => o.source === 'bad').every(o => o.date === '2026-12-04'));
-  assert.equal(written.failures[0].source, 'bad');
+  assert.equal(written.offers.filter(o => o.source === 'gomex').length, 12);
+  assert.ok(written.offers.filter(o => o.source === 'gomex').every(o => o.date === '2026-12-04'));
+  assert.equal(written.failures[0].source, 'gomex');
 });

@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { handlePlannerUpdate, MEAL_PLANNER_URL, OWNER_ID, STATS_COMMAND, PROFILE_COMMAND } from '../tgcloud/lib/planner-bot.js';
-import { eraseOwnData, ERASE_ASK, ERASE_YES, ERASE_NO } from '../tgcloud/lib/privacy.js';
+import { eraseOwnData, startErase, ERASE_ASK, ERASE_YES, ERASE_NO } from '../tgcloud/lib/privacy.js';
+// The "yes" button carries a one-time token, as the bot shows it after the question.
+const yesButton = async (db, uid) => ERASE_YES + await startErase(db, uid);
 import { ensureGuardTables, MESSAGES_PER_MINUTE } from '../tgcloud/lib/guards.js';
 import { ensureBroadcastTables } from '../tgcloud/lib/broadcast.js';
 import { recordActivity, usageStats } from '../tgcloud/lib/stats.js';
@@ -144,7 +146,10 @@ test('/privacy shows what is stored and asks before anything is deleted', async 
   await handlePlannerUpdate(privateCallback(5, ERASE_ASK), { db, api });
   const question = api.calls.at(-1)[1];
   assert.match(question.text, /Удалить ваши данные/);
-  assert.deepEqual(question.reply_markup.inline_keyboard.flat().map(b => b.callback_data), [ERASE_YES, ERASE_NO]);
+  const buttons = question.reply_markup.inline_keyboard.flat().map(b => b.callback_data);
+  assert.equal(buttons.length, 2);
+  assert.match(buttons[0], /^ey[0-9a-z]{4,30}$/, 'the yes button carries a one-time token');
+  assert.equal(buttons[1], ERASE_NO);
   await handlePlannerUpdate(privateCallback(5, ERASE_NO), { db, api });
   assert.match(api.calls.at(-1)[1].text, /ничего не удалено/);
   assert.equal(left(db, 'SELECT COUNT(*) AS n FROM mp_activity WHERE id=5'), 1, 'a "no" deletes nothing');
@@ -161,7 +166,7 @@ test('erasing removes only that person\'s own rows; payments, bans, owner and pu
   await db.run("INSERT INTO sd_admin_records(kind,key,payload,at) VALUES('ban','5','{}',1)", {});
   await db.run('INSERT INTO sd_offers(x) VALUES (1)', {});
   const api = fakeApi();
-  await handlePlannerUpdate(privateCallback(5, ERASE_YES), { db, api });
+  await handlePlannerUpdate(privateCallback(5, await yesButton(db, 5)), { db, api });
   assert.match(api.calls.at(-1)[1].text, /удалены/);
   for (const sql of [
     'SELECT COUNT(*) AS n FROM mp_reminders WHERE id=5',
@@ -197,7 +202,7 @@ test('one person\'s erase button never touches someone else\'s data', async () =
   const db = fakeDb(), api = fakeApi();
   await seedFeatures(db, 5);
   await seedFeatures(db, 6);
-  await handlePlannerUpdate(privateCallback(6, ERASE_YES), { db, api });
+  await handlePlannerUpdate(privateCallback(6, await yesButton(db, 6)), { db, api });
   assert.equal(left(db, 'SELECT COUNT(*) AS n FROM mp_reminders WHERE id=5'), 1);
   assert.equal(left(db, 'SELECT COUNT(*) AS n FROM mp_reminders WHERE id=6'), 0);
 });
@@ -206,7 +211,7 @@ test('erasing turns the weekly reminder off', async () => {
   const db = fakeDb(), api = fakeApi();
   await seedFeatures(db, 5);
   assert.equal(await reminderActive(db, 5), true);
-  await handlePlannerUpdate(privateCallback(5, ERASE_YES), { db, api });
+  await handlePlannerUpdate(privateCallback(5, await yesButton(db, 5)), { db, api });
   assert.equal(await reminderActive(db, 5), false);
 });
 
@@ -225,7 +230,7 @@ test('a failed erasure says so to the person and tells the owner, with no silent
   await seedFeatures(db, 5);
   const run = db.run;
   db.run = async (sql, params) => { if (/DELETE FROM mp_clicks/.test(sql)) throw new Error('disk I/O error'); return run(sql, params); };
-  await handlePlannerUpdate(privateCallback(5, ERASE_YES), { db, api });
+  await handlePlannerUpdate(privateCallback(5, await yesButton(db, 5)), { db, api });
   const toPerson = api.calls.filter(([, p]) => p.chat_id === 5).at(-1)[1];
   assert.match(toPerson.text, /Не получилось удалить данные/);
   const toOwner = api.calls.filter(([, p]) => p.chat_id === OWNER_ID).at(-1)[1];

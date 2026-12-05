@@ -5,6 +5,7 @@
 // Telegram Stars. Sending goes in batches, so a large audience
 // is never sent in one long run, and every user is marked before the send, so
 // nobody gets the same post twice.
+import { addColumnIfMissing } from './columns.js';
 const TABLES = [
   'CREATE TABLE IF NOT EXISTS mp_prefs(id INTEGER PRIMARY KEY,no_ads INTEGER NOT NULL DEFAULT 0,blocked INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS mp_posts(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,src INTEGER NOT NULL,btn_text TEXT,btn_url TEXT,state TEXT NOT NULL DEFAULT \'draft\',created INTEGER NOT NULL,started INTEGER NOT NULL DEFAULT 0,cursor INTEGER NOT NULL DEFAULT 0,sent INTEGER NOT NULL DEFAULT 0,failed INTEGER NOT NULL DEFAULT 0,gone INTEGER NOT NULL DEFAULT 0,lock INTEGER NOT NULL DEFAULT 0)',
@@ -32,12 +33,27 @@ const DAY = 24 * 3600 * 1000;
 
 export async function ensureBroadcastTables(db) {
   for (const sql of TABLES) await db.run(sql, {});
-  // The post's own text and formatting, saved when the owner sends it (added later).
-  try { await db.get('SELECT body FROM mp_posts LIMIT 1', {}); } catch { await db.run('ALTER TABLE mp_posts ADD COLUMN body TEXT', {}); }
-  try { await db.get('SELECT status FROM mp_payments LIMIT 1', {}); } catch { await db.run("ALTER TABLE mp_payments ADD COLUMN status TEXT NOT NULL DEFAULT 'paid'", {}); }
-  // Link presses of a post older than CLICKS_KEEP_DAYS are deleted, but their count stays here.
-  try { await db.get('SELECT clicks_kept FROM mp_posts LIMIT 1', {}); } catch { await db.run('ALTER TABLE mp_posts ADD COLUMN clicks_kept INTEGER NOT NULL DEFAULT 0', {}); }
+  // Columns added after the first version. Each is added only if missing (see columns.js).
+  await addColumnIfMissing(db, 'mp_posts', 'body', 'TEXT');
+  // Link presses older than CLICKS_KEEP_DAYS are deleted; their count stays in clicks_kept.
+  await addColumnIfMissing(db, 'mp_posts', 'clicks_kept', 'INTEGER NOT NULL DEFAULT 0');
+  await addColumnIfMissing(db, 'mp_posts', 'kept_upto', 'INTEGER NOT NULL DEFAULT 0');
+  await addColumnIfMissing(db, 'mp_payments', 'status', "TEXT NOT NULL DEFAULT 'paid'");
+  // ref_id: a permanent id of the payment for its refund button (never reused, unlike rowid).
+  // refund_state: 'none' | 'pending:<token>:<ms>' | 'telegram_done' | 'unknown' | (refunded=1 when finished).
+  // notice: an owner message about this payment that is still to be sent ('' when none).
+  await addColumnIfMissing(db, 'mp_payments', 'ref_id', 'TEXT');
+  await addColumnIfMissing(db, 'mp_payments', 'refund_state', "TEXT NOT NULL DEFAULT 'none'");
+  await addColumnIfMissing(db, 'mp_payments', 'notice', "TEXT NOT NULL DEFAULT ''");
+  await db.run('CREATE UNIQUE INDEX IF NOT EXISTS mp_payments_oid ON mp_payments(ref_id)', {});
+  // Old rows get a random ref_id once (a row without one cannot have a button yet).
+  for (const row of await db.all('SELECT rowid AS rid FROM mp_payments WHERE ref_id IS NULL', {})) {
+    await db.run('UPDATE mp_payments SET ref_id=:o WHERE rowid=:r AND ref_id IS NULL', { ':o': newOid(), ':r': row.rid });
+  }
 }
+
+// A payment's permanent id, written into its refund button. Short: Telegram limits callback_data to 64 bytes.
+export const newOid = (now = Date.now()) => 'p' + now.toString(36) + Math.random().toString(36).slice(2, 12);
 
 // Payment records of returned payments are deleted after this many days. A payment
 // that still keeps ads off is never deleted: the "no ads" flag depends on it.
@@ -49,20 +65,18 @@ export async function prunePayments(db, now = Date.now()) {
 
 // Who pressed a link is kept for this many days; after that only the count per post stays.
 export const CLICKS_KEEP_DAYS = 90;
-// Moves the old press counts into mp_posts.clicks_kept, then deletes the old rows.
-// Both steps run in one transaction, so a failure never counts a press twice.
+// Counts the presses older than the cut-off into mp_posts.clicks_kept, then deletes them.
+// Without transactions (their support on tgcloud is not documented), this stays correct when a
+// run stops halfway: the count and the marker kept_upto change in ONE statement, so a press is
+// counted once, and a later run deletes whatever is left without counting it again.
 export async function pruneOldClicks(db, now = Date.now()) {
   await ensureBroadcastTables(db);
   const cut = now - CLICKS_KEEP_DAYS * DAY;
-  await db.run('BEGIN', {});
-  try {
-    await db.run('UPDATE mp_posts SET clicks_kept = clicks_kept + (SELECT COUNT(*) FROM mp_clicks c WHERE c.post=mp_posts.id AND c.at<:cut) WHERE id IN (SELECT post FROM mp_clicks WHERE at<:cut)', { ':cut': cut });
-    await db.run('DELETE FROM mp_clicks WHERE at<:cut', { ':cut': cut });
-    await db.run('COMMIT', {});
-  } catch (error) {
-    await db.run('ROLLBACK', {}).catch(() => {});
-    throw error;
-  }
+  await db.run(
+    'UPDATE mp_posts SET clicks_kept = clicks_kept + (SELECT COUNT(*) FROM mp_clicks c WHERE c.post=mp_posts.id AND c.at>=mp_posts.kept_upto AND c.at<:cut), kept_upto=:cut WHERE id IN (SELECT post FROM mp_clicks WHERE at<:cut)',
+    { ':cut': cut },
+  );
+  await db.run('DELETE FROM mp_clicks WHERE at<:cut', { ':cut': cut });
 }
 
 // What the owner sent, as the bot will resend it: text or caption with its
@@ -193,24 +207,32 @@ export async function sendBatch({ db, api, postId, ownerId, now = Date.now(), ba
   if (!post || post.lock !== token) return { busy: true, post };
   const users = await db.all(`SELECT a.id FROM mp_activity a LEFT JOIN mp_prefs p ON p.id=a.id WHERE a.id>:cursor AND ${audienceWhere(post.kind)} ORDER BY a.id LIMIT :limit`, { ':owner': ownerId, ':cursor': post.cursor, ':limit': batch });
   let limited = false;
+  // Every write below is conditional on this worker's lock token: a worker whose lock was taken
+  // over (it went stale during a slow request) cannot move the cursor or the counts any more.
   for (const { id } of users) {
-    // Another worker took the lock over (it had gone stale): stop, so nobody gets the post twice.
     if (post.lock !== token) break;
-    await db.run('UPDATE mp_posts SET cursor=:c WHERE id=:id', { ':c': id, ':id': postId });
+    // Move the cursor to this person, but only while we still hold the lock. Then read it back:
+    // if it did not move, another worker owns the post now, and this person is not sent to.
+    await db.run('UPDATE mp_posts SET cursor=:c WHERE id=:id AND lock=:t', { ':c': id, ':id': postId, ':t': token });
+    const mine = await getPost(db, postId);
+    if (!mine || mine.lock !== token || mine.cursor !== id) break;
+    // Removed since the batch was read (for example they erased their data): nothing is sent.
+    if (!(await db.get('SELECT 1 AS found FROM mp_activity WHERE id=:u', { ':u': id }))) { post = mine; if (gap) await pause(gap); continue; }
     try {
       await deliver(api, id, post, ownerId);
-      await db.run('UPDATE mp_posts SET sent=sent+1 WHERE id=:id', { ':id': postId });
+      await db.run('UPDATE mp_posts SET sent=sent+1 WHERE id=:id AND lock=:t', { ':id': postId, ':t': token });
     } catch (error) {
       const code = error?.error_code ?? error?.code;
       if (code === 429) {
-        await db.run('UPDATE mp_posts SET cursor=:c WHERE id=:id', { ':c': post.cursor, ':id': postId });
+        // Telegram asked to wait: the same person is taken again next time (cursor back one step).
+        await db.run('UPDATE mp_posts SET cursor=:c WHERE id=:id AND lock=:t', { ':c': post.cursor, ':id': postId, ':t': token });
         limited = true; break;
       }
       if (code === 403 || (code === 400 && /chat not found|user is deactivated/i.test(String(error?.description || error?.message || '')))) {
         await db.run('INSERT INTO mp_prefs(id,blocked) VALUES(:u,1) ON CONFLICT(id) DO UPDATE SET blocked=1', { ':u': id });
-        await db.run('UPDATE mp_posts SET gone=gone+1 WHERE id=:id', { ':id': postId });
+        await db.run('UPDATE mp_posts SET gone=gone+1 WHERE id=:id AND lock=:t', { ':id': postId, ':t': token });
       } else {
-        await db.run('UPDATE mp_posts SET failed=failed+1 WHERE id=:id', { ':id': postId });
+        await db.run('UPDATE mp_posts SET failed=failed+1 WHERE id=:id AND lock=:t', { ':id': postId, ':t': token });
         if (code === 400 && /message to copy not found/i.test(String(error?.description || error?.message || ''))) break;
       }
     }
@@ -447,33 +469,49 @@ export async function paymentDone({ db, api, msg, uid, ownerId, now = Date.now()
     return;
   }
   const known = await db.get('SELECT charge FROM mp_payments WHERE charge=:c', { ':c': charge });
-  if (known) { await settlePayment({ db, api, charge, postId }); return; }
-  const valid = pay.currency === 'XTR' && amount === NO_ADS_PRICE && Boolean(match);
-  await db.run('INSERT OR IGNORE INTO mp_payments(charge,uid,amount,post,at,refunded,status) VALUES(:c,:u,:a,:p,:now,0,:s)', { ':c': charge, ':u': uid, ':a': amount, ':p': postId, ':now': now, ':s': valid ? 'paid' : 'check' });
+  if (!known) {
+    const valid = pay.currency === 'XTR' && amount === NO_ADS_PRICE && Boolean(match);
+    await db.run("INSERT OR IGNORE INTO mp_payments(charge,uid,amount,post,at,refunded,status,ref_id,refund_state,notice) VALUES(:c,:u,:a,:p,:now,0,:s,:o,'none','')", { ':c': charge, ':u': uid, ':a': amount, ':p': postId, ':now': now, ':s': valid ? 'paid' : 'check', ':o': newOid(now) });
+  }
+  // Access is derived from the recorded payment, so this is safe to repeat after a crash.
   const { outcome } = await settlePayment({ db, api, charge, postId });
-  // The button refunds this very payment (its row number), not whatever the person paid last.
-  const rid = (await db.get('SELECT rowid AS rid FROM mp_payments WHERE charge=:c', { ':c': charge }))?.rid;
-  const refundButton = { inline_keyboard: [[{ text: `↩️ Вернуть ${amount} ⭐`, callback_data: `rp${rid}` }]] };
-  if (outcome === 'active') {
+  // The message still to send is kept in 'notice' until it has gone out. A repeated delivery
+  // therefore re-sends a message whose first send failed, and nothing else.
+  if (!known && ['active', 'repeat', 'check'].includes(outcome)) {
+    await db.run('UPDATE mp_payments SET notice=:n WHERE charge=:c', { ':n': outcome, ':c': charge });
+  }
+  const row = await db.get('SELECT ref_id,amount,notice FROM mp_payments WHERE charge=:c', { ':c': charge });
+  if (row?.notice === 'active') {
     await api.sendMessage({ chat_id: uid, text: '✅ Спасибо! Реклама отключена навсегда. Объявления о новых функциях приложения будут приходить как раньше.\n\nЕсли что-то не так с оплатой — /paysupport.' });
-  } else if (outcome === 'repeat') {
-    await api.sendMessage({ chat_id: uid, text: `Реклама уже отключена, поэтому вторая оплата (${amount} ⭐) не нужна. Владелец получил вопрос и решит, вернуть ли её, — /paysupport.` });
-    await api.sendMessage({ chat_id: ownerId, text: `Повторная оплата от ${uid} (${amount} ⭐). Реклама у этого человека уже отключена. Автоматически ничего не возвращено. Если нужно вернуть, нажмите кнопку.`, reply_markup: refundButton });
-  } else if (outcome === 'check') {
-    await api.sendMessage({ chat_id: uid, text: 'Оплата получена, но она не совпала с нашим счётом. Передал владельцу — он проверит и ответит здесь.' });
-    await api.sendMessage({ chat_id: ownerId, text: `Оплата от ${uid} (${amount} ⭐) не совпала с нашим счётом: валюта, сумма или счёт не те. Проверьте и при необходимости верните.`, reply_markup: refundButton });
+    await db.run("UPDATE mp_payments SET notice='' WHERE charge=:c", { ':c': charge });
+  } else if (row?.notice === 'repeat' || row?.notice === 'check') {
+    // The owner's notice goes first and is cleared only after it was sent.
+    const text = row.notice === 'repeat'
+      ? `Повторная оплата от ${uid} (${amount} ⭐). Реклама у этого человека уже отключена. Автоматически ничего не возвращено. Если нужно вернуть, нажмите кнопку.`
+      : `Оплата от ${uid} (${amount} ⭐) не совпала с нашим счётом: валюта, сумма или счёт не те. Проверьте и при необходимости верните.`;
+    await api.sendMessage({ chat_id: ownerId, text, reply_markup: refundMarkup(amount, row.ref_id) });
+    await db.run("UPDATE mp_payments SET notice='' WHERE charge=:c", { ':c': charge });
+    const personText = row.notice === 'repeat'
+      ? `Реклама уже отключена, поэтому вторая оплата (${amount} ⭐) не нужна. Владелец получил вопрос и решит, вернуть ли её, — /paysupport.`
+      : 'Оплата получена, но она не совпала с нашим счётом. Передал владельцу — он проверит и ответит здесь.';
+    await api.sendMessage({ chat_id: uid, text: personText }).catch(() => {});
   }
 }
+
+// The owner's refund button. It carries the payment's permanent id, so it can only ever
+// refund the payment it was created for.
+export const refundMarkup = (amount, ref_id) => ({ inline_keyboard: [[{ text: `↩️ Вернуть ${amount} ⭐`, callback_data: `ro${ref_id}` }]] });
 
 // Brings a recorded payment to its final state. Running it again changes nothing that
 // is not changed already: no second refund and no second "no ads" change.
 async function settlePayment({ db, api, charge, postId = 0 }) {
-  const row = await db.get('SELECT rowid AS rid,uid,status,refunded FROM mp_payments WHERE charge=:c', { ':c': charge });
+  const row = await db.get('SELECT uid,status,refunded FROM mp_payments WHERE charge=:c', { ':c': charge });
   if (!row) return { outcome: 'missing' };
   if (row.refunded) { await syncNoAds(db, row.uid); return { outcome: 'refunded' }; }
   if (row.status !== 'paid') return { outcome: 'check' };
-  // An earlier active payment already gives "no ads": this payment is the repeat.
-  const earlier = await db.get("SELECT 1 AS found FROM mp_payments WHERE uid=:u AND refunded=0 AND status='paid' AND rowid<:rid LIMIT 1", { ':u': row.uid, ':rid': row.rid });
+  // Another unrefunded, valid payment of this person already gives "no ads": this one is the repeat.
+  // (Compared by charge id, not row order: row numbers can be reused.)
+  const earlier = await db.get("SELECT 1 AS found FROM mp_payments WHERE uid=:u AND refunded=0 AND status='paid' AND charge<>:c LIMIT 1", { ':u': row.uid, ':c': charge });
   // The bot never refunds by itself: the repeat stays recorded as paid until the owner decides.
   if (earlier) return { outcome: 'repeat' };
   await turnAdsOff(db, row.uid, postId);
@@ -489,10 +527,10 @@ export async function paySupport({ db, api, msg, uid, ownerId }) {
     await api.sendMessage({ chat_id: uid, text: `Вопрос по оплате? Напишите его одним сообщением после команды, например:\n\n/paysupport реклама всё равно приходит\n\nЕсли вы оплатили «без рекламы» и передумали, звёзды можно вернуть.` });
     return;
   }
-  const pay = await db.get('SELECT rowid AS rid,charge,amount,refunded,status FROM mp_payments WHERE uid=:u ORDER BY rowid DESC LIMIT 1', { ':u': uid });
+  const pay = await db.get('SELECT ref_id,charge,amount,refunded,status FROM mp_payments WHERE uid=:u ORDER BY at DESC, charge DESC LIMIT 1', { ':u': uid });
   const lines = [`💬 <b>Вопрос по оплате</b> от пользователя <code>${uid}</code>${msg.from?.username ? ` (@${esc(msg.from.username)})` : ''}:`, '', esc(words.slice(0, 1500)), ''];
   lines.push(pay ? `Оплата: ${pay.amount} ⭐${pay.refunded ? ' — уже возвращена' : ''}${pay.status === 'check' ? ' — нужна проверка' : ''}` : 'Оплат от этого пользователя нет.');
-  const markup = pay && !pay.refunded ? { inline_keyboard: [[{ text: `↩️ Вернуть ${pay.amount} ⭐`, callback_data: `rp${pay?.rid}` }]] } : undefined;
+  const markup = pay && !pay.refunded ? refundMarkup(pay.amount, pay.ref_id) : undefined;
   await api.sendMessage({ chat_id: ownerId, text: lines.join('\n'), parse_mode: 'HTML', reply_markup: markup });
   await api.sendMessage({ chat_id: uid, text: 'Передал ваш вопрос. Ответим здесь, в боте.' });
 }
@@ -501,26 +539,83 @@ export async function paySupport({ db, api, msg, uid, ownerId }) {
 // stays on when the person has another active payment.
 // Owner's refund buttons. 'rp<n>' refunds exactly the payment with that row number;
 // 'rf<uid>' (buttons sent before this version) refunds the newest unrefunded payment of that person.
-export async function refundNoAds({ db, api, cb, ownerId }) {
+// Refund states (refund_state). Each change is a compare-and-set: it applies only if the
+// state is still the one we read, so two taps cannot both refund.
+//   none            - nothing started
+//   pending:<t>:<ms> - a refund is in progress (t: token, ms: when it started)
+//   unknown         - Telegram gave no answer: the outcome is not known, a retry is allowed
+//   telegram_done   - Telegram returned the Stars; the local record is still to be finished
+//   refunded=1      - finished
+const PENDING_MS = 10 * 60 * 1000;
+// Telegram answers with an error object that has a description. Network failures do not.
+const isTelegramRefusal = error => Boolean(error) && typeof error.description === 'string' && error.description !== '';
+
+async function setRefundState(db, ref_id, from, to) {
+  await db.run('UPDATE mp_payments SET refund_state=:to WHERE ref_id=:o AND refunded=0 AND refund_state=:from', { ':o': ref_id, ':from': from, ':to': to });
+  const now = await db.get('SELECT refund_state AS s FROM mp_payments WHERE ref_id=:o', { ':o': ref_id });
+  return now?.s === to;
+}
+
+export async function refundNoAds({ db, api, cb, ownerId, now = Date.now() }) {
   await ensureBroadcastTables(db);
+  const answer = async text => { try { await api.answerCallbackQuery({ callback_query_id: cb.id, text, show_alert: true }); } catch {} };
   const data = String(cb.data || '');
-  const pay = data.startsWith('rp')
-    ? await db.get('SELECT rowid AS rid,uid,charge,amount FROM mp_payments WHERE rowid=:r AND refunded=0', { ':r': Number(data.slice(2)) })
-    : await db.get('SELECT rowid AS rid,uid,charge,amount FROM mp_payments WHERE uid=:u AND refunded=0 ORDER BY rowid DESC LIMIT 1', { ':u': Number(data.slice(2)) });
-  const uid = pay?.uid;
-  let text = 'Возвращать нечего: оплата уже возвращена.';
-  if (pay) {
-    try {
-      await api.refundStarPayment({ user_id: uid, telegram_payment_charge_id: pay.charge });
-      await db.run('UPDATE mp_payments SET refunded=1 WHERE charge=:c', { ':c': pay.charge });
-      await syncNoAds(db, uid);
-      const stillOff = await hasNoAds(db, uid);
-      try { await api.sendMessage({ chat_id: uid, text: `↩️ Вернули ${pay.amount} ⭐. ${stillOff ? 'Реклама по-прежнему отключена: у вас есть другая оплата.' : 'Реклама снова будет приходить, отключить её можно кнопкой под любой рекламой.'}` }); } catch {}
-      text = `Готово: ${pay.amount} ⭐ возвращены пользователю ${uid}.`;
-    } catch (error) { text = `Telegram не дал вернуть звёзды: ${error?.description || error?.message || 'ошибка'}.`; }
+  // Buttons from earlier versions (rf<uid>, rp<row>) cannot prove which payment they meant: refused.
+  if (!data.startsWith('ro')) { await answer('Эта кнопка устарела и не относится к оплате. Проверьте оплату в Telegram Stars и откройте актуальное сообщение о ней.'); return; }
+  const pay = await db.get('SELECT uid,charge,amount,refunded,refund_state FROM mp_payments WHERE ref_id=:o', { ':o': data.slice(2) });
+  if (!pay) { await answer('Оплата не найдена: кнопка устарела. Проверьте оплату в Telegram Stars.'); return; }
+  if (pay.refunded) { await answer('Эта оплата уже возвращена.'); return; }
+  const ref_id = data.slice(2);
+  const state = String(pay.refund_state || 'none');
+  if (state === 'telegram_done') {
+    // Telegram already returned the Stars: only the local record is finished. No second refund.
+    await finishRefund({ db, api, pay, ref_id, answer, from: state });
+    return;
   }
-  try { await api.answerCallbackQuery({ callback_query_id: cb.id, text, show_alert: true }); } catch {}
-  if (pay && api.editMessageReplyMarkup) { try { await api.editMessageReplyMarkup({ chat_id: ownerId, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } }); } catch {} }
+  const stale = /^pending:[^:]+:(\d+)$/.exec(state);
+  if (state.startsWith('pending:') && !(stale && Number(stale[1]) < now - PENDING_MS)) {
+    await answer('Возврат этой оплаты уже выполняется. Подождите и проверьте в Telegram Stars.');
+    return;
+  }
+  // Claim: from the state we read, to our own pending state.
+  const token = `${now.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const claimed = `pending:${token}:${now}`;
+  let owned;
+  try { owned = await setRefundState(db, ref_id, state, claimed); }
+  catch { await answer('Не удалось обновить базу. Telegram не вызывался, нажмите кнопку ещё раз.'); return; }
+  if (!owned) { await answer('Возврат этой оплаты уже выполняется. Подождите и проверьте в Telegram Stars.'); return; }
+  try {
+    await api.refundStarPayment({ user_id: pay.uid, telegram_payment_charge_id: pay.charge });
+  } catch (error) {
+    if (isTelegramRefusal(error)) {
+      // Telegram said no: nothing was returned. The state goes back, so the owner can try again later.
+      try { await setRefundState(db, ref_id, claimed, 'none'); } catch {}
+      await answer(`Telegram отклонил возврат: ${error.description}. Звёзды не возвращены.`);
+    } else {
+      // No answer: the Stars may or may not have been returned. Nothing is assumed; a retry is safe.
+      try { await setRefundState(db, ref_id, claimed, 'unknown'); } catch {}
+      await answer('Ответа от Telegram не получено, результат неизвестен. Звёзды могли не вернуться. Проверьте в Telegram Stars; повторное нажатие безопасно — Telegram не вернёт одну оплату дважды.');
+    }
+    return;
+  }
+  // Telegram returned the Stars. Record that before anything else.
+  try { await setRefundState(db, ref_id, claimed, 'telegram_done'); }
+  catch { await answer('Звёзды возвращены Telegram, но запись в базе не обновилась. Нажмите кнопку ещё раз: возврат повторно не отправится.'); return; }
+  await finishRefund({ db, api, pay, ref_id, answer, from: 'telegram_done' });
+}
+
+// Finishes a refund that Telegram has already done: marks the payment refunded and syncs "no ads".
+async function finishRefund({ db, api, pay, ref_id, answer }) {
+  try {
+    await db.run("UPDATE mp_payments SET refunded=1, refund_state='done' WHERE ref_id=:o", { ':o': ref_id });
+    await syncNoAds(db, pay.uid);
+  } catch {
+    await answer('Звёзды возвращены Telegram, но запись в базе не обновилась. Нажмите кнопку ещё раз: возврат повторно не отправится.');
+    return;
+  }
+  const stillOff = await hasNoAds(db, pay.uid);
+  try { await api.sendMessage({ chat_id: pay.uid, text: `↩️ Вернули ${pay.amount} ⭐. ${stillOff ? 'Реклама по-прежнему отключена: у вас есть другая оплата.' : 'Реклама снова будет приходить, отключить её можно кнопкой под любой рекламой.'}` }); } catch {}
+  await answer(`Готово: ${pay.amount} ⭐ возвращены пользователю ${pay.uid}.`);
 }
 
 export async function starsTotal(db) {

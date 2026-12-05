@@ -6,8 +6,8 @@ import { recordActivity, usageStats, statsText } from './stats.js';
 import { applyBotProfile } from './bot-profile.js';
 import { handleOwnerBroadcast, markReachable, openPostLink, postsReport, offerNoAds, paymentDone, paySupport, refundNoAds, NO_ADS, POSTS_COMMAND } from './broadcast.js';
 import { REMIND_ON, REMIND_OFF, setReminder, reminderActive, reminderButton, withReminderButton } from './reminders.js';
-import { PRIVACY_TEXT, ERASE_QUESTION, ERASE_ASK, ERASE_YES, ERASE_NO, PRIVACY_COMMAND_RE, eraseOwnData } from './privacy.js';
-import { allowMessage, claimUpdate, completeUpdate, releaseUpdate, DUPLICATE } from './guards.js';
+import { PRIVACY_TEXT, ERASE_QUESTION, ERASE_ASK, ERASE_YES, ERASE_NO, PRIVACY_COMMAND_RE, eraseOwnData, startErase, cancelErase, confirmErase } from './privacy.js';
+import { allowMessage, claimUpdate, completeUpdate, releaseUpdate, ensureGuardTables, DUPLICATE, STALE_CLAIM } from './guards.js';
 
 export { MEAL_PLANNER_URL };
 export const OWNER_ID = 340780041;
@@ -95,11 +95,38 @@ export function toggleListItem(markup, data) {
   return found ? { text: listText(done, total), parse_mode: 'HTML', reply_markup: { inline_keyboard: rows } } : null;
 }
 
+// A payment is the one update that must not be lost: Telegram may not deliver it again.
+// Its replay copy keeps only what the payment handling needs (no message text, no name).
+function paymentReplay(update) {
+  const msg = update?.message;
+  const pay = msg?.successful_payment;
+  if (!pay || !Number.isSafeInteger(update.update_id) || update.update_id <= 0 || msg.chat?.type !== 'private') return null;
+  const uid = msg.from?.id;
+  if (!Number.isSafeInteger(uid) || uid <= 0 || msg.chat.id !== uid) return null;
+  return {
+    update_id: update.update_id,
+    message: {
+      chat: { id: uid, type: 'private' },
+      from: { id: uid, is_bot: false },
+      successful_payment: {
+        currency: pay.currency,
+        total_amount: pay.total_amount,
+        invoice_payload: pay.invoice_payload,
+        telegram_payment_charge_id: pay.telegram_payment_charge_id,
+      },
+    },
+  };
+}
+
 // Each Telegram update is handled once: a repeated delivery of the same update is
 // skipped, and an update whose handling failed is released, so that Telegram's
-// retry is not skipped.
-export async function handlePlannerUpdate(update, { db, api, now = Date.now() }) {
-  const claim = await claimUpdate(db, update?.update_id, now);
+// retry is not skipped. Before that, unfinished payments whose claim has expired are
+// handled again (recoverUnfinishedPayments), so a payment does not depend on Telegram
+// delivering it twice.
+export async function handlePlannerUpdate(update, { db, api, now = Date.now(), recovering = false }) {
+  if (!recovering) await recoverUnfinishedPayments({ db, api, now });
+  const replay = paymentReplay(update);
+  const claim = await claimUpdate(db, update?.update_id, now, replay ? JSON.stringify(replay) : null);
   if (claim === DUPLICATE) return;
   try {
     await routePlannerUpdate(update, { db, api, now });
@@ -108,6 +135,24 @@ export async function handlePlannerUpdate(update, { db, api, now = Date.now() })
     throw error;
   }
   if (claim) await completeUpdate(db, update.update_id, claim);
+}
+
+// Handles, one at a time, the unfinished payments whose claim has expired (their process
+// stopped or their handling failed). Each goes through the same claim as a normal delivery,
+// so two replays cannot both handle one payment. A failing one stays for the next try.
+export async function recoverUnfinishedPayments({ db, api, now = Date.now() }) {
+  await ensureGuardTables(db);
+  const rows = await db.all('SELECT id,payload FROM mp_updates WHERE done=0 AND payload IS NOT NULL AND at<:cut ORDER BY at LIMIT 10', { ':cut': now - STALE_CLAIM });
+  let recovered = 0, failed = 0;
+  for (const row of rows) {
+    try {
+      await handlePlannerUpdate(JSON.parse(row.payload), { db, api, now, recovering: true });
+      recovered++;
+    } catch {
+      failed++;
+    }
+  }
+  return { recovered, failed };
 }
 
 async function routePlannerUpdate(update, { db, api, now }) {
@@ -151,16 +196,21 @@ async function routePlannerUpdate(update, { db, api, now }) {
   }
   if (cb && /^l\d{1,9}$/.test(cb.data || '')) { await openPostLink({ db, api, cb, uid, ownerId: OWNER_ID }); return; }
   if (cb && NO_ADS_BUTTON.test(cb.data || '')) { await offerNoAds({ db, api, cb, uid }); return; }
-  if (cb && uid === OWNER_ID && /^r[fp]\d{1,15}$/.test(cb.data || '')) { await refundNoAds({ db, api, cb, ownerId: OWNER_ID }); return; }
+  if (cb && uid === OWNER_ID && /^r[fpo][0-9a-z]{0,40}$/.test(cb.data || '')) { await refundNoAds({ db, api, cb, ownerId: OWNER_ID }); return; }
   if (!cb && msg.successful_payment) { await paymentDone({ db, api, msg, uid, ownerId: OWNER_ID, now }); return; }
   if (!cb && typeof msg.text === 'string' && /^\/paysupport(@\w+)?(\s|$)/i.test(msg.text.trim()) && uid !== OWNER_ID) { await paySupport({ db, api, msg, uid, ownerId: OWNER_ID }); return; }
   if (uid === OWNER_ID && await handleOwnerBroadcast({ db, api, msg: cb ? null : msg, cb, ownerId: OWNER_ID })) return;
-  if (cb && (cb.data === ERASE_ASK || cb.data === ERASE_YES || cb.data === ERASE_NO)) {
+  if (cb && (cb.data === ERASE_ASK || cb.data === ERASE_NO || cb.data === ERASE_YES || /^ey[0-9a-z]{4,30}$/.test(cb.data || ''))) {
     try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
     if (cb.data === ERASE_ASK) {
-      await api.sendMessage({ chat_id: uid, text: ERASE_QUESTION, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '🗑 Да, удалить мои данные', callback_data: ERASE_YES }], [{ text: 'Нет, оставить', callback_data: ERASE_NO }]] }, link_preview_options: { is_disabled: true } });
+      const token = await startErase(db, uid, now);
+      await api.sendMessage({ chat_id: uid, text: ERASE_QUESTION, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '🗑 Да, удалить мои данные', callback_data: `ey${token}` }], [{ text: 'Нет, оставить', callback_data: ERASE_NO }]] }, link_preview_options: { is_disabled: true } });
     } else if (cb.data === ERASE_NO) {
+      await cancelErase(db, uid);
       await api.sendMessage({ chat_id: uid, text: 'Хорошо, ничего не удалено.' });
+    } else if (!(await confirmErase(db, uid, cb.data.slice(2), now))) {
+      // Old, used or expired button: nothing is deleted.
+      await api.sendMessage({ chat_id: uid, text: 'Это подтверждение уже недействительно. Чтобы удалить данные, начните заново: /privacy.' });
     } else {
       await eraseAndReport({ db, api, uid });
     }

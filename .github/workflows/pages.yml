@@ -28,13 +28,39 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund --prefix miniapp
       - run: npm test --prefix miniapp
+      # The last verified catalog, in order of preference: the one live on Pages, then the one
+      # saved by a successful deploy (cache entries can be evicted, so this is optional), then
+      # the copy committed to the repository. Each candidate must pass miniapp/catalog-verify.mjs.
+      - name: Fetch the catalog that is live on Pages
+        run: |
+          url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/catalog.json"
+          curl --fail --silent --show-error --location --max-time 60 --max-filesize 3000000 --output "$RUNNER_TEMP/live-catalog.json" "$url" || echo "::warning::The live catalog could not be read"
+      - name: Restore the last saved catalog (optional)
+        id: saved
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/saved-catalog.json
+          key: catalog-verified-v1-${{ github.run_id }}
+          restore-keys: |
+            catalog-verified-v1-
+      - name: Choose the newest verified catalog
+        run: node miniapp/catalog-verify.mjs select miniapp/data/catalog.json "$RUNNER_TEMP/live-catalog.json" "$RUNNER_TEMP/saved-catalog.json" miniapp/data/catalog.json
       - name: Refresh store prices
-        run: python3 -m collector.meal_catalog || echo "::warning::Price refresh failed; keeping the last saved prices"
+        run: python3 -m collector.meal_catalog || echo "::warning::Price refresh failed; keeping the last verified prices"
+      - name: Check the catalog before it is published
+        run: node miniapp/catalog-verify.mjs check miniapp/data/catalog.json
       - run: npm run build --prefix miniapp
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: miniapp/dist
+      - name: Keep the checked catalog for the deploy job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verified-catalog
+          path: miniapp/data/catalog.json
+          retention-days: 7
+          if-no-files-found: error
   deploy:
     needs: build
     # Pages is published from main only, whichever branch started the run by hand.
@@ -48,5 +74,23 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: verified-catalog
+          path: ${{ runner.temp }}/verified
+      - name: Check the catalog again before it is deployed
+        run: node miniapp/catalog-verify.mjs check "$RUNNER_TEMP/verified/catalog.json"
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      # Saved only after the deploy has succeeded: this copy is what was actually published.
+      - name: Save the published catalog for a later run
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/verified/catalog.json
+          key: catalog-verified-v1-${{ github.run_id }}
