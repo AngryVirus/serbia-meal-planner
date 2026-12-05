@@ -5,6 +5,7 @@ import { MEAL_PLANNER_URL } from './links.js';
 import { recordActivity, usageStats, statsText } from './stats.js';
 import { applyBotProfile } from './bot-profile.js';
 import { handleOwnerBroadcast, markReachable, openPostLink, postsReport, offerNoAds, paymentDone, paySupport, refundNoAds, NO_ADS, POSTS_COMMAND } from './broadcast.js';
+import { MONETIZATION_OPEN } from './config.js';
 import { REMIND_ON, REMIND_OFF, setReminder, reminderActive, reminderButton, withReminderButton } from './reminders.js';
 import { PRIVACY_TEXT, ERASE_QUESTION, ERASE_ASK, ERASE_YES, ERASE_NO, PRIVACY_COMMAND_RE, eraseOwnData, startErase, cancelErase, confirmErase } from './privacy.js';
 import { allowMessage, claimUpdate, completeUpdate, releaseUpdate, ensureGuardTables, DUPLICATE, STALE_CLAIM } from './guards.js';
@@ -123,13 +124,13 @@ function paymentReplay(update) {
 // retry is not skipped. Before that, unfinished payments whose claim has expired are
 // handled again (recoverUnfinishedPayments), so a payment does not depend on Telegram
 // delivering it twice.
-export async function handlePlannerUpdate(update, { db, api, now = Date.now(), recovering = false }) {
+export async function handlePlannerUpdate(update, { db, api, now = Date.now(), recovering = false, open = MONETIZATION_OPEN }) {
   if (!recovering) await recoverUnfinishedPayments({ db, api, now });
   const replay = paymentReplay(update);
   const claim = await claimUpdate(db, update?.update_id, now, replay ? JSON.stringify(replay) : null);
   if (claim === DUPLICATE) return;
   try {
-    await routePlannerUpdate(update, { db, api, now });
+    await routePlannerUpdate(update, { db, api, now, open });
   } catch (error) {
     if (claim) await releaseUpdate(db, update.update_id, claim);
     throw error;
@@ -155,7 +156,7 @@ export async function recoverUnfinishedPayments({ db, api, now = Date.now() }) {
   return { recovered, failed };
 }
 
-async function routePlannerUpdate(update, { db, api, now }) {
+async function routePlannerUpdate(update, { db, api, now, open }) {
   const cb = update.callback_query;
   let msg = cb?.message || update.message;
   const from = cb?.from || msg?.from;
@@ -195,11 +196,11 @@ async function routePlannerUpdate(update, { db, api, now }) {
     return;
   }
   if (cb && /^l\d{1,9}$/.test(cb.data || '')) { await openPostLink({ db, api, cb, uid, ownerId: OWNER_ID }); return; }
-  if (cb && NO_ADS_BUTTON.test(cb.data || '')) { await offerNoAds({ db, api, cb, uid }); return; }
+  if (cb && NO_ADS_BUTTON.test(cb.data || '')) { await offerNoAds({ db, api, cb, uid, open }); return; }
   if (cb && uid === OWNER_ID && /^r[fpo][0-9a-z]{0,40}$/.test(cb.data || '')) { await refundNoAds({ db, api, cb, ownerId: OWNER_ID }); return; }
   if (!cb && msg.successful_payment) { await paymentDone({ db, api, msg, uid, ownerId: OWNER_ID, now }); return; }
   if (!cb && typeof msg.text === 'string' && /^\/paysupport(@\w+)?(\s|$)/i.test(msg.text.trim()) && uid !== OWNER_ID) { await paySupport({ db, api, msg, uid, ownerId: OWNER_ID }); return; }
-  if (uid === OWNER_ID && await handleOwnerBroadcast({ db, api, msg: cb ? null : msg, cb, ownerId: OWNER_ID })) return;
+  if (uid === OWNER_ID && await handleOwnerBroadcast({ db, api, msg: cb ? null : msg, cb, ownerId: OWNER_ID, open })) return;
   if (cb && (cb.data === ERASE_ASK || cb.data === ERASE_NO || cb.data === ERASE_YES || /^ey[0-9a-z]{4,30}$/.test(cb.data || ''))) {
     try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
     if (cb.data === ERASE_ASK) {

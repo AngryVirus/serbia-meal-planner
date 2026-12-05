@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { handlePlannerUpdate, OWNER_ID } from '../tgcloud/lib/planner-bot.js';
+import { handlePlannerUpdate as handleWithSwitch, OWNER_ID } from '../tgcloud/lib/planner-bot.js';
 import { parseButton, sendBatch, NO_ADS, NO_ADS_PRICE, postsReport, decorate, answerCheckout, pruneOldClicks, prunePayments, ensureBroadcastTables } from '../tgcloud/lib/broadcast.js';
 import { usageStats } from '../tgcloud/lib/stats.js';
+
+// These tests cover advertising and paid "no ads" as they work when the switch is on
+// (config.js). The switch-off behaviour is tested in monetization-switch.test.js.
+const handlePlannerUpdate = (update, opts = {}) => handleWithSwitch(update, { open: true, ...opts });
 
 function fakeDb() {
   const connection = new DatabaseSync(':memory:');

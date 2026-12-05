@@ -6,6 +6,9 @@
 // is never sent in one long run, and every user is marked before the send, so
 // nobody gets the same post twice.
 import { addColumnIfMissing } from './columns.js';
+import { MONETIZATION_OPEN } from './config.js';
+
+const ADS_OFF_TEXT = 'Реклама сейчас не отправляется: продажа и показ рекламы включатся позже. Объявления для всех (/news) работают как обычно.';
 const TABLES = [
   'CREATE TABLE IF NOT EXISTS mp_prefs(id INTEGER PRIMARY KEY,no_ads INTEGER NOT NULL DEFAULT 0,blocked INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS mp_posts(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,src INTEGER NOT NULL,btn_text TEXT,btn_url TEXT,state TEXT NOT NULL DEFAULT \'draft\',created INTEGER NOT NULL,started INTEGER NOT NULL DEFAULT 0,cursor INTEGER NOT NULL DEFAULT 0,sent INTEGER NOT NULL DEFAULT 0,failed INTEGER NOT NULL DEFAULT 0,gone INTEGER NOT NULL DEFAULT 0,lock INTEGER NOT NULL DEFAULT 0)',
@@ -258,7 +261,7 @@ function lastAdNote(last, now) {
 }
 
 // Returns true when the update was an owner broadcast action and is handled.
-export async function handleOwnerBroadcast({ db, api, msg, cb, ownerId, now = Date.now() }) {
+export async function handleOwnerBroadcast({ db, api, msg, cb, ownerId, now = Date.now(), open = MONETIZATION_OPEN }) {
   await ensureBroadcastTables(db);
   const send = (text, extra = {}) => api.sendMessage({ chat_id: ownerId, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...extra });
   if (cb) {
@@ -268,6 +271,9 @@ export async function handleOwnerBroadcast({ db, api, msg, cb, ownerId, now = Da
     try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
     const edit = async body => { try { await api.editMessageText({ chat_id: ownerId, message_id: cb.message.message_id, ...body }); } catch {} };
     if (!post) { await edit({ text: 'Этой рассылки больше нет.' }); return true; }
+    // A new advertising send cannot be confirmed while the switch is off (see config.js).
+    // A post already sending keeps going ('c'), and drafts can still be cancelled or edited.
+    if (!open && post.kind === 'ad' && (act === 's' || act === 'y')) { await edit({ text: ADS_OFF_TEXT }); return true; }
     if (act === 'c') {
       if (post.state !== 'sending') { await edit(progressMessage(post, 0, false)); return true; }
       const r = await sendBatch({ db, api, postId: post.id, ownerId, now });
@@ -315,6 +321,7 @@ export async function handleOwnerBroadcast({ db, api, msg, cb, ownerId, now = Da
   const text = typeof msg.text === 'string' ? msg.text.trim() : '';
   if (text === NEWS_COMMAND || text === AD_COMMAND) {
     const ad = text === AD_COMMAND;
+    if (ad && !open) { await send(ADS_OFF_TEXT); return true; }
     await setMode(db, ownerId, ad ? 'ad' : 'news');
     let note = '';
     if (ad) { const row = await db.get('SELECT MAX(started) AS t FROM mp_posts WHERE kind=\'ad\' AND state IN (\'sending\',\'done\')', {}); note = lastAdNote(Number(row?.t) || 0, now); }
@@ -423,11 +430,16 @@ const newNonce = now => now.toString(36) + Math.random().toString(36).slice(2, 1
 
 // The button under an ad: sends the invoice, or says ads are already off. The newest
 // invoice replaces the older ones, so two open invoices cannot both be paid.
-export async function offerNoAds({ db, api, cb, uid, now = Date.now() }) {
+export async function offerNoAds({ db, api, cb, uid, now = Date.now(), open = MONETIZATION_OPEN }) {
   await ensureBroadcastTables(db);
   const postId = Number(cb.data.slice(NO_ADS.length)) || 0;
   if (await hasNoAds(db, uid)) {
     try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: 'Реклама у вас уже отключена.', show_alert: true }); } catch {}
+    return;
+  }
+  // No new sale while the switch is off (see config.js). Existing invoices are unaffected.
+  if (!open) {
+    try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: 'Покупка «без рекламы» пока недоступна.', show_alert: true }); } catch {}
     return;
   }
   try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
