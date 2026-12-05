@@ -33,6 +33,7 @@ export const POSTS_COMMAND = '/posts';
 export const NEWS_COMMAND = '/post', AD_COMMAND = '/ad', CANCEL_COMMAND = '/cancel';
 export const NO_ADS = 'na';
 export const BATCH = 100;
+export const SEND_TIMEOUT_MS = 15000;
 const DAY = 24 * 3600 * 1000;
 
 export async function ensureBroadcastTables(db) {
@@ -125,6 +126,12 @@ async function deliver(api, chatId, post, ownerId) {
 
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+// A Telegram request that never answers must not hold the whole batch: it counts as not delivered.
+const withTimeout = (promise, ms) => {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('Telegram did not answer in time'), { timedOut: true })), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+};
 
 async function setMode(db, ownerId, mode, post = 0) {
   await db.run('INSERT INTO mp_owner_state(id,mode,post) VALUES(:id,:m,:p) ON CONFLICT(id) DO UPDATE SET mode=excluded.mode,post=excluded.post', { ':id': ownerId, ':m': mode, ':p': post });
@@ -201,7 +208,7 @@ function progressText(post, left) {
 }
 
 // Sends the next batch. A lock stops two taps from sending the same batch twice.
-export async function sendBatch({ db, api, postId, ownerId, now = Date.now(), batch = BATCH, gap = 40 }) {
+export async function sendBatch({ db, api, postId, ownerId, now = Date.now(), batch = BATCH, gap = 40, timeoutMs = SEND_TIMEOUT_MS }) {
   // A failed clean-up is simply retried on the next batch; it must not stop the send.
   await pruneOldClicks(db, now).catch(() => {});
   await prunePayments(db, now).catch(() => {});
@@ -223,7 +230,7 @@ export async function sendBatch({ db, api, postId, ownerId, now = Date.now(), ba
     // Removed since the batch was read (for example they erased their data): nothing is sent.
     if (!(await db.get('SELECT 1 AS found FROM mp_activity WHERE id=:u', { ':u': id }))) { post = mine; if (gap) await pause(gap); continue; }
     try {
-      await deliver(api, id, post, ownerId);
+      await withTimeout(deliver(api, id, post, ownerId), timeoutMs);
       await db.run('UPDATE mp_posts SET sent=sent+1 WHERE id=:id AND lock=:t', { ':id': postId, ':t': token });
     } catch (error) {
       const code = error?.error_code ?? error?.code;
@@ -236,6 +243,8 @@ export async function sendBatch({ db, api, postId, ownerId, now = Date.now(), ba
         await db.run('INSERT INTO mp_prefs(id,blocked) VALUES(:u,1) ON CONFLICT(id) DO UPDATE SET blocked=1', { ':u': id });
         await db.run('UPDATE mp_posts SET gone=gone+1 WHERE id=:id AND lock=:t', { ':id': postId, ':t': token });
       } else {
+        // Logged without the person's id: only the kind of failure is needed to find the cause.
+        console.error('broadcast: send failed', { code: code ?? null, timedOut: Boolean(error?.timedOut), message: String(error?.description || error?.message || '').slice(0, 120) });
         await db.run('UPDATE mp_posts SET failed=failed+1 WHERE id=:id AND lock=:t', { ':id': postId, ':t': token });
         if (code === 400 && /message to copy not found/i.test(String(error?.description || error?.message || ''))) break;
       }
@@ -408,6 +417,12 @@ export async function postsReport(db, now = Date.now()) {
   }
   lines.push('<i>Каждого человека считаем один раз, сколько бы он ни нажимал.</i>');
   return lines.join('\n');
+}
+
+// Buttons that resume posts stuck in 'sending' (a batch that never finished), for the owner's /posts report.
+export async function stuckPostButtons(db) {
+  const rows = await db.all("SELECT id FROM mp_posts WHERE state='sending' ORDER BY id DESC LIMIT 5", {});
+  return rows.map(r => [{ text: `▶️ Продолжить рассылку №${r.id}`, callback_data: `b${r.id}c` }]);
 }
 
 // Someone who blocked the bot and came back gets posts again.

@@ -5,7 +5,7 @@ import { decodeShopList } from './shop-code.js';
 import { MEAL_PLANNER_URL } from './links.js';
 import { recordActivity, usageStats, statsText } from './stats.js';
 import { applyBotProfile } from './bot-profile.js';
-import { handleOwnerBroadcast, markReachable, openPostLink, postsReport, offerNoAds, paymentDone, paySupport, refundNoAds, NO_ADS, POSTS_COMMAND } from './broadcast.js';
+import { handleOwnerBroadcast, markReachable, openPostLink, postsReport, stuckPostButtons, offerNoAds, paymentDone, paySupport, refundNoAds, NO_ADS, POSTS_COMMAND } from './broadcast.js';
 import { MONETIZATION_OPEN } from './config.js';
 import { REMIND_ON, REMIND_OFF, setReminder, reminderActive, reminderButton, withReminderButton } from './reminders.js';
 import { privacyText, eraseQuestion, ERASE_ASK, ERASE_YES, ERASE_NO, PRIVACY_COMMAND_RE, eraseOwnData, startErase, cancelErase, confirmErase } from './privacy.js';
@@ -243,7 +243,8 @@ async function routePlannerUpdate(update, { db, api, now, open }) {
     return;
   }
   if (!cb && uid === OWNER_ID && msg.text === POSTS_COMMAND) {
-    await api.sendMessage({ chat_id: uid, text: await postsReport(db), parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+    const stuck = await stuckPostButtons(db);
+    await api.sendMessage({ chat_id: uid, text: await postsReport(db), parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(stuck.length ? { reply_markup: { inline_keyboard: stuck } } : {}) });
     return;
   }
   if (!cb && uid === OWNER_ID && msg.text === PROFILE_COMMAND) {

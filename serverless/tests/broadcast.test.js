@@ -158,6 +158,29 @@ test('big audiences go in parts without duplicates', async () => {
   assert.match(api.last('editMessageText').text, /Доставлено: <b>5<\/b>/);
 });
 
+test('a Telegram request that never answers is timed out and the batch goes on', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5, 6, 7]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending' WHERE id=1", {});
+  const send = api.sendMessage;
+  api.sendMessage = p => (p.chat_id === 6 && p.entities ? new Promise(() => {}) : send(p));
+  const r = await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, gap: 0, timeoutMs: 20 });
+  assert.deepEqual([r.post.sent, r.post.failed, r.left], [2, 1, 0]);
+  assert.equal(r.post.state, 'done');
+});
+
+test('/posts offers a button to resume a post stuck in sending', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending' WHERE id=1", {});
+  await handlePlannerUpdate(msg(OWNER_ID, '/posts'), { db, api });
+  assert.equal(api.last('sendMessage').reply_markup.inline_keyboard[0][0].callback_data, 'b1c');
+});
+
 test('/cancel drops the draft and sends nothing', async () => {
   const db = fakeDb(), api = fakeApi();
   await users(db, api, [5]);
