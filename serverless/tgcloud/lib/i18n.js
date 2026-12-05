@@ -5,7 +5,7 @@ export const LANGS = ['ru', 'sr', 'en'];
 
 export function langOf(code) {
   const c = typeof code === 'string' ? code.toLowerCase() : '';
-  if (c.startsWith('sr')) return 'sr';
+  if (c.startsWith('sr') || c.startsWith('bs') || c.startsWith('hr')) return 'sr';
   if (c.startsWith('en')) return 'en';
   return 'ru';
 }
