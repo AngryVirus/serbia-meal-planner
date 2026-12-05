@@ -48,6 +48,8 @@ export async function sendWeeklyReminders({ db, api, now = Date.now(), limit = 4
   const due = await db.all('SELECT id FROM mp_reminders WHERE active=1 AND last_sent<:cutoff ORDER BY last_sent LIMIT :limit', { ':cutoff': now - WEEK_GAP, ':limit': limit });
   let sent = 0, stopped = 0, failed = 0, limited = false;
   for (const { id } of due) {
+    // Checked right before each send: someone who erased their data since the list was read gets nothing.
+    if (!(await db.get('SELECT 1 AS found FROM mp_reminders WHERE id=:id AND active=1', { ':id': id }))) { if (gap) await pause(gap); continue; }
     await db.run('UPDATE mp_reminders SET last_sent=:now WHERE id=:id', { ':now': now, ':id': id });
     try {
       await api.sendMessage({ chat_id: id, ...reminderMessage() });

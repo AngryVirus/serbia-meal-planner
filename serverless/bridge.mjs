@@ -16,7 +16,8 @@ try{
  if(input.command==='remind'){
   // Weekly reminder job: sent as an owner run, never deployed as a public endpoint.
   const job=readFileSync(new URL('./jobs/remind.js',import.meta.url),'utf8');
-  const selected={'lib/links':sources['lib/links'],'lib/reminders':sources['lib/reminders'],'endpoints/remind':job};
+  // Every module the weekly job imports must be sent with it (reminders, clean-up and their helpers).
+  const selected={'lib/links':sources['lib/links'],'lib/reminders':sources['lib/reminders'],'lib/retention':sources['lib/retention'],'lib/broadcast':sources['lib/broadcast'],'lib/config':sources['lib/config'],'lib/guards':sources['lib/guards'],'lib/columns':sources['lib/columns'],'endpoints/remind':job};
   result=(await client.runFunction(token,'endpoints/remind',selected,{},{ownerRun:true})).result;
  }else if(input.command==='diagnose'){
   const routing=await client.getWebhook(token),remote=await client.getFiles(token);

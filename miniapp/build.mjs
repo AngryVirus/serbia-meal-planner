@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {metaTag,policy} from './csp.mjs';
 import {fileURLToPath} from 'node:url';
 const root=path.dirname(fileURLToPath(import.meta.url)),out=path.join(root,'dist');
 await fs.rm(out,{recursive:true,force:true});
@@ -19,7 +20,9 @@ for(const file of await fs.readdir(out)){
 // under a new address when a newer build is out.
 await fs.writeFile(path.join(out,'version.json'),JSON.stringify({v:version}));
 const check=`<script>(function(){var v='${version}';fetch('./version.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(!d||!d.v||d.v===v)return;var u=new URL(location.href);if(u.searchParams.get('v')===d.v)return;u.searchParams.set('v',d.v);location.replace(u.toString())}).catch(function(){})})()</script>`;
-for(const file of ['index.html']){const p=path.join(out,file),text=await fs.readFile(p,'utf8');const head=text.match(/<head[^>]*>/);if(!head)throw Error('No <head> in '+file);await fs.writeFile(p,text.replace(head[0],head[0]+check));}
+// The policy (csp.mjs) hashes the inline version check exactly as written here.
+const csp=metaTag(policy(check.slice('<script>'.length,-'</script>'.length)));
+for(const file of ['index.html']){const p=path.join(out,file),text=await fs.readFile(p,'utf8');const head=text.match(/<head[^>]*>/);if(!head)throw Error('No <head> in '+file);await fs.writeFile(p,text.replace(head[0],head[0]+csp+check));}
 // Offline: a service worker keeps the last loaded app, prices and pictures, so a
 // menu and shopping list open in the shop even without internet. Fresh files
 // always come first; the saved copy is used only when the network fails.

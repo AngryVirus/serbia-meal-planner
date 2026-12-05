@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "revision = read-only: shows the code version now on Telegram; routing = read-only status; deploy = upload the bot code"
+        description: "revision = read-only: shows the code version now on Telegram; routing = read-only status; deploy = upload the bot code. Runs only from main: the bot token is not used on other branches"
         type: choice
         options: [revision, routing, deploy]
         default: revision
@@ -16,7 +16,25 @@ concurrency:
   group: meal-planner-bot
   cancel-in-progress: false
 jobs:
+  test:
+    # Tests run on every branch. This job never sees the bot token.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix serverless
+      - run: node --test serverless/tests/*.test.js
   bot:
+    needs: test
+    # The bot token is used only from main, for deploys and read-only checks alike.
+    if: github.ref == 'refs/heads/main'
+    # Owner: store the token in this environment and allow deployments from main only (see the owner steps).
+    environment: meal-planner-production
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -27,7 +45,6 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund --prefix serverless
-      - run: node --test serverless/tests/*.test.js
       - name: Run bot operation
         env:
           TGCLOUD_TOKEN: ${{ secrets.SERBIA_DEALS_CLOUD_TOKEN }}

@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { handlePlannerUpdate, OWNER_ID } from '../tgcloud/lib/planner-bot.js';
-import { parseButton, sendBatch, NO_ADS, NO_ADS_PRICE, postsReport, decorate, answerCheckout } from '../tgcloud/lib/broadcast.js';
+import { handlePlannerUpdate as handleWithSwitch, OWNER_ID } from '../tgcloud/lib/planner-bot.js';
+import { parseButton, sendBatch, NO_ADS, NO_ADS_PRICE, postsReport, decorate, answerCheckout, pruneOldClicks, prunePayments, ensureBroadcastTables } from '../tgcloud/lib/broadcast.js';
 import { usageStats } from '../tgcloud/lib/stats.js';
+
+// These tests cover advertising and paid "no ads" as they work when the switch is on
+// (config.js). The switch-off behaviour is tested in monetization-switch.test.js.
+const handlePlannerUpdate = (update, opts = {}) => handleWithSwitch(update, { open: true, ...opts });
 
 function fakeDb() {
   const connection = new DatabaseSync(':memory:');
@@ -104,16 +108,24 @@ test('ads carry a paid opt-out button and skip people who paid', async () => {
   // The button sends an invoice in Stars; nothing changes until the payment goes through.
   await handlePlannerUpdate(tap(5, NO_ADS + '1', { reply_markup: api.copies()[0].reply_markup }), { db, api });
   const invoice = api.last('sendInvoice');
-  assert.deepEqual([invoice.chat_id, invoice.currency, invoice.prices[0].amount, invoice.payload], [5, 'XTR', NO_ADS_PRICE, 'noads:1']);
+  assert.deepEqual([invoice.chat_id, invoice.currency, invoice.prices[0].amount], [5, 'XTR', NO_ADS_PRICE]);
+  assert.match(invoice.payload, /^noads:1:[a-z0-9]{6,24}$/, 'the payload names the post and this invoice');
   assert.equal((await usageStats(db)).adsOff, 0);
-  await answerCheckout({ api, query: { id: 'q1', currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: 'noads:1' } });
+  const checkout = (extra = {}) => ({ id: 'q', from: { id: 5 }, currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: invoice.payload, ...extra });
+  await answerCheckout({ db, api, query: checkout() });
   assert.equal(api.last('answerPreCheckoutQuery').ok, true);
-  await answerCheckout({ api, query: { id: 'q2', currency: 'XTR', total_amount: 1, invoice_payload: 'noads:1' } });
-  assert.equal(api.last('answerPreCheckoutQuery').ok, false);
-  const paid = { message: { message_id: 30, chat: { id: 5, type: 'private' }, from: { id: 5 }, successful_payment: { currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: 'noads:1', telegram_payment_charge_id: 'ch1' } } };
+  await answerCheckout({ db, api, query: checkout({ total_amount: 1 }) });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, false, 'wrong amount');
+  await answerCheckout({ db, api, query: checkout({ currency: 'USD' }) });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, false, 'wrong currency');
+  await answerCheckout({ db, api, query: checkout({ invoice_payload: 'noads:1' }) });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, false, 'an invoice without the nonce is not accepted');
+  await answerCheckout({ db, api, query: checkout({ from: { id: 6 } }) });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, false, 'someone else cannot pay this invoice');
+  const paid = { message: { message_id: 30, chat: { id: 5, type: 'private' }, from: { id: 5 }, successful_payment: { currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: invoice.payload, telegram_payment_charge_id: 'ch1' } } };
   await handlePlannerUpdate(paid, { db, api });
   await handlePlannerUpdate(paid, { db, api });
-  assert.match(api.last('sendMessage').text, /Реклама отключена/);
+  assert.equal(api.calls.filter(([m, p]) => m === 'sendMessage' && p.chat_id === 5 && /Реклама отключена/.test(p.text)).length, 1, 'thanked once');
   const stats = await usageStats(db);
   assert.deepEqual([stats.adsOff, stats.stars], [1, NO_ADS_PRICE], 'a repeated update does not count the payment twice');
   // Pressing the button again does not ask to pay twice.
@@ -179,7 +191,9 @@ test('link presses are counted once per person and the button becomes the real l
   const swapped = api.last('editMessageReplyMarkup').reply_markup.inline_keyboard;
   assert.deepEqual(swapped[0][0], { text: 'Магазин', url: 'https://shop.example/x' });
   assert.equal(swapped[1][0].callback_data, NO_ADS + '1', 'the opt-out button stays');
-  await handlePlannerUpdate({ message: { message_id: 31, chat: { id: 7, type: 'private' }, from: { id: 7 }, successful_payment: { currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: 'noads:1', telegram_payment_charge_id: 'ch7' } } }, { db, api });
+  await handlePlannerUpdate(tap(7, NO_ADS + '1', { reply_markup: markup }), { db, api });
+  const payload7 = api.last('sendInvoice').payload;
+  await handlePlannerUpdate({ message: { message_id: 31, chat: { id: 7, type: 'private' }, from: { id: 7 }, successful_payment: { currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: payload7, telegram_payment_charge_id: 'ch7' } } }, { db, api });
   await handlePlannerUpdate(msg(OWNER_ID, '/posts'), { db, api });
   const report = api.last('sendMessage').text;
   assert.match(report, /Доставлено: <b>3<\/b>/);
@@ -230,11 +244,225 @@ test('/paysupport reaches the owner, who can refund', async () => {
   await handlePlannerUpdate(msg(7, '/paysupport реклама всё равно приходит'), { db, api });
   const toOwner = api.calls.filter(([m, p]) => m === 'sendMessage' && p.chat_id === OWNER_ID).at(-1)[1];
   assert.match(toOwner.text, /реклама всё равно приходит/);
-  assert.equal(toOwner.reply_markup.inline_keyboard[0][0].callback_data, 'rf7');
-  await handlePlannerUpdate(tap(5, 'rf7'), { db, api });
+  const button = toOwner.reply_markup.inline_keyboard[0][0].callback_data;
+  assert.match(button, /^ro[0-9a-z]+$/);
+  await handlePlannerUpdate(tap(5, button), { db, api });
   assert.equal(api.calls.filter(([m]) => m === 'refundStarPayment').length, 0, 'only the owner can refund');
-  await handlePlannerUpdate(tap(OWNER_ID, 'rf7'), { db, api });
+  await handlePlannerUpdate(tap(OWNER_ID, button), { db, api });
   assert.deepEqual(api.last('refundStarPayment'), { user_id: 7, telegram_payment_charge_id: 'ch7' });
   const stats = await usageStats(db);
   assert.deepEqual([stats.adsOff, stats.stars], [0, 0]);
+});
+
+// Owner announces an ad to person 5; returns the opt-out button as person 5 sees it.
+async function adToPerson5(db, api) {
+  await users(db, api, [5]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/ad'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'buy', 70), { db, api });
+  await handlePlannerUpdate(tap(OWNER_ID, 'b1s'), { db, api });
+  await handlePlannerUpdate(tap(OWNER_ID, 'b1y'), { db, api });
+  return api.copies()[0].reply_markup;
+}
+// Person 5 presses «Отключить рекламу»: the bot sends a new invoice; returns its payload.
+async function pressOptOut(db, api, markup) {
+  await handlePlannerUpdate(tap(5, NO_ADS + '1', { reply_markup: markup }), { db, api });
+  return api.last('sendInvoice').payload;
+}
+const preCheckout = (payload, id) => ({ id, from: { id: 5 }, currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: payload });
+const paidWith = (payload, charge, { uid = 5, amount = NO_ADS_PRICE } = {}) => ({ message: { message_id: 40, chat: { id: uid, type: 'private' }, from: { id: uid }, successful_payment: { currency: 'XTR', total_amount: amount, invoice_payload: payload, telegram_payment_charge_id: charge } } });
+const sentTo = (api, uid) => api.calls.filter(([m, p]) => m === 'sendMessage' && p.chat_id === uid).at(-1)[1];
+
+// Two invoices are open and both were accepted before the second one existed (a race).
+test('two invoices paid in a race: the first payment stays, the repeat is only reported to the owner', async () => {
+  const db = fakeDb(), api = fakeApi();
+  const markup = await adToPerson5(db, api);
+  const payloadA = await pressOptOut(db, api, markup);
+  await answerCheckout({ db, api, query: preCheckout(payloadA, 'a') });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, true, 'the first invoice is accepted while it is the newest');
+  const payloadB = await pressOptOut(db, api, markup);
+  assert.notEqual(payloadA, payloadB);
+  await answerCheckout({ db, api, query: preCheckout(payloadB, 'b') });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, true);
+  await answerCheckout({ db, api, query: preCheckout(payloadA, 'a2') });
+  assert.equal(api.last('answerPreCheckoutQuery').ok, false, 'once a newer invoice exists, the older one is stale');
+
+  await handlePlannerUpdate(paidWith(payloadA, 'chA'), { db, api });
+  await handlePlannerUpdate(paidWith(payloadB, 'chB'), { db, api });
+  const refunds = api.calls.filter(([m]) => m === 'refundStarPayment');
+  assert.equal(refunds.length, 0, 'the bot never refunds a repeat by itself');
+  assert.match(sentTo(api, 5).text, /вторая оплата/);
+  const toOwner = sentTo(api, OWNER_ID);
+  assert.match(toOwner.text, /Автоматически ничего не возвращено/);
+  assert.match(toOwner.reply_markup.inline_keyboard[0][0].callback_data, /^ro[0-9a-z]+$/, 'the owner decides with the button');
+  const stats = await usageStats(db);
+  assert.deepEqual([stats.adsOff, stats.stars], [1, 2 * NO_ADS_PRICE], 'the first payment keeps the ads off; the repeat is still held until the owner decides');
+});
+
+test('a repeat is refunded only when the owner presses the button', async () => {
+  const db = fakeDb(), api = fakeApi();
+  const markup = await adToPerson5(db, api);
+  const payloadA = await pressOptOut(db, api, markup);
+  await answerCheckout({ db, api, query: preCheckout(payloadA, 'a') });
+  const payloadB = await pressOptOut(db, api, markup);
+  await answerCheckout({ db, api, query: preCheckout(payloadB, 'b') });
+  await handlePlannerUpdate(paidWith(payloadA, 'chA'), { db, api });
+  await handlePlannerUpdate(paidWith(payloadB, 'chB'), { db, api });
+  assert.equal(api.calls.filter(([m]) => m === 'refundStarPayment').length, 0);
+
+  await handlePlannerUpdate(tap(OWNER_ID, sentTo(api, OWNER_ID).reply_markup.inline_keyboard[0][0].callback_data), { db, api });
+  assert.deepEqual(api.last('refundStarPayment'), { user_id: 5, telegram_payment_charge_id: 'chB' }, 'the newest unrefunded payment is the repeat');
+  const stats = await usageStats(db);
+  assert.deepEqual([stats.adsOff, stats.stars], [1, NO_ADS_PRICE]);
+});
+
+test('the owner button refunds exactly the chosen payment, not the newest one of that person', async () => {
+  const db = fakeDb(), api = fakeApi();
+  const markup = await adToPerson5(db, api);
+  const payloadA = await pressOptOut(db, api, markup);
+  await answerCheckout({ db, api, query: preCheckout(payloadA, 'a') });
+  const payloadB = await pressOptOut(db, api, markup);
+  await answerCheckout({ db, api, query: preCheckout(payloadB, 'b') });
+  await handlePlannerUpdate(paidWith(payloadA, 'chA'), { db, api });
+  await handlePlannerUpdate(paidWith(payloadB, 'chB'), { db, api });
+  const ridA = (await db.get("SELECT ref_id AS rid FROM mp_payments WHERE charge='chA'", {})).rid;
+  assert.equal(sentTo(api, OWNER_ID).reply_markup.inline_keyboard[0][0].callback_data, `ro${(await db.get("SELECT ref_id AS rid FROM mp_payments WHERE charge='chB'", {})).rid}`);
+
+  await handlePlannerUpdate(tap(OWNER_ID, `ro${ridA}`), { db, api });
+  assert.deepEqual(api.last('refundStarPayment'), { user_id: 5, telegram_payment_charge_id: 'chA' }, 'the chosen payment is refunded');
+  assert.equal((await db.get("SELECT refunded AS r FROM mp_payments WHERE charge='chB'", {})).r, 0, 'the other payment is untouched');
+  // Pressing the same button again changes nothing.
+  await handlePlannerUpdate(tap(OWNER_ID, `ro${ridA}`), { db, api });
+  assert.equal(api.calls.filter(([m]) => m === 'refundStarPayment').length, 1, 'no second refund');
+});
+
+test('a repeated payment message after a refund changes nothing', async () => {
+  const db = fakeDb(), api = fakeApi();
+  const markup = await adToPerson5(db, api);
+  const payloadA = await pressOptOut(db, api, markup);
+  await answerCheckout({ db, api, query: preCheckout(payloadA, 'a') });
+  await handlePlannerUpdate(paidWith(payloadA, 'chA'), { db, api });
+  assert.equal((await usageStats(db)).adsOff, 1);
+  const ridA = (await db.get("SELECT ref_id AS rid FROM mp_payments WHERE charge='chA'", {})).rid;
+  await handlePlannerUpdate(tap(OWNER_ID, `ro${ridA}`), { db, api });
+  assert.equal((await usageStats(db)).adsOff, 0, 'refunded: ads are on again');
+  await handlePlannerUpdate(paidWith(payloadA, 'chA'), { db, api });
+  assert.equal(api.calls.filter(([m]) => m === 'refundStarPayment').length, 1, 'no second refund');
+  assert.equal((await usageStats(db)).adsOff, 0, 'a repeated message does not turn the ads off again');
+});
+
+test('a payment with the wrong amount is kept for the owner and does not turn the ads off', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5]);
+  await handlePlannerUpdate(paidWith('noads:1:abcdef12', 'odd', { amount: 10 }), { db, api });
+  assert.equal((await usageStats(db)).adsOff, 0);
+  assert.match(sentTo(api, 5).text, /не совпала/);
+  assert.match(sentTo(api, OWNER_ID).reply_markup.inline_keyboard[0][0].callback_data, /^ro[0-9a-z]+$/);
+  await handlePlannerUpdate(tap(OWNER_ID, sentTo(api, OWNER_ID).reply_markup.inline_keyboard[0][0].callback_data), { db, api });
+  assert.deepEqual(api.last('refundStarPayment'), { user_id: 5, telegram_payment_charge_id: 'odd' });
+});
+
+test('link presses older than 90 days are deleted, but the post keeps its count', async () => {
+  const db = fakeDb();
+  const DAY = 24 * 3600 * 1000, now = 200 * DAY;
+  await ensureBroadcastTables(db);
+  await db.run("INSERT INTO mp_posts(id,kind,src,btn_text,btn_url,state,created,sent) VALUES(1,'news',1,'Открыть','https://example.com','done',1,10)", {});
+  await db.run('INSERT INTO mp_clicks(post,uid,at) VALUES(1,5,:t)', { ':t': now - 100 * DAY });
+  await db.run('INSERT INTO mp_clicks(post,uid,at) VALUES(1,6,:t)', { ':t': now - 95 * DAY });
+  await db.run('INSERT INTO mp_clicks(post,uid,at) VALUES(1,7,:t)', { ':t': now - 10 * DAY });
+  await pruneOldClicks(db, now);
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM mp_clicks', {})).n, 1, 'only the recent press keeps its person');
+  assert.equal((await db.get('SELECT clicks_kept AS k FROM mp_posts WHERE id=1', {})).k, 2, 'the two old presses are kept as a count');
+  assert.match(await postsReport(db, now), /Нажали на кнопку «Открыть»: <b>3<\/b>/, 'the owner still sees all three presses');
+  await pruneOldClicks(db, now);
+  assert.equal((await db.get('SELECT clicks_kept AS k FROM mp_posts WHERE id=1', {})).k, 2, 'running clean-up again counts nothing twice');
+});
+
+test('old returned payments are deleted; a payment that keeps ads off is kept forever', async () => {
+  const db = fakeDb();
+  const DAY = 24 * 3600 * 1000, now = 2000 * DAY;
+  await ensureBroadcastTables(db);
+  const pay = (charge, uid, at, refunded) => db.run('INSERT INTO mp_payments(charge,uid,amount,post,at,refunded,status) VALUES(:c,:u,50,0,:t,:r,\'paid\')', { ':c': charge, ':u': uid, ':t': at, ':r': refunded });
+  await pay('oldRefunded', 5, now - 4 * 365 * DAY, 1);
+  await pay('oldActive', 6, now - 4 * 365 * DAY, 0);
+  await pay('recentRefunded', 7, now - 1 * 365 * DAY, 1);
+  await prunePayments(db, now);
+  const left = (await db.all('SELECT charge FROM mp_payments ORDER BY charge', {})).map(r => r.charge);
+  assert.deepEqual(left, ['oldActive', 'recentRefunded']);
+});
+
+test('the lock is taken over while a send is in flight: every person still gets the post exactly once', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5, 6, 7]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending' WHERE id=1", {});
+  const T0 = 1_000_000;
+  const send = api.sendMessage;
+  let nested = false;
+  api.sendMessage = async p => {
+    const r = await send(p);
+    // Worker A (started at T0) has just sent to person 5. Its lock is now stale, so worker B takes
+    // over at a later time and finishes the post while A is still inside its own send.
+    if (p.entities && p.chat_id === 5 && !nested) {
+      nested = true;
+      await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, now: T0 + 300000, gap: 0 });
+    }
+    return r;
+  };
+  await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, now: T0, gap: 0 });
+  const got = api.copies().map(p => p.chat_id);
+  assert.deepEqual(got, [5, 6, 7], 'each person once, in order, even though two workers ran');
+  assert.equal(new Set(got).size, got.length, 'no duplicates');
+});
+
+test('a person who erased their data while the batch was running is not sent to', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5, 6, 7]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending' WHERE id=1", {});
+  const send = api.sendMessage;
+  api.sendMessage = async p => {
+    const r = await send(p);
+    if (p.entities && p.chat_id === 5) await db.run('DELETE FROM mp_activity WHERE id=6', {});
+    return r;
+  };
+  await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, gap: 0 });
+  assert.deepEqual(api.copies().map(p => p.chat_id), [5, 7], 'the erased person 6 gets nothing');
+});
+
+test('a batch stops when another worker has taken its lock', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5, 6, 7]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending' WHERE id=1", {});
+  const send = api.sendMessage;
+  api.sendMessage = async p => {
+    const r = await send(p);
+    if (p.entities && p.chat_id !== OWNER_ID) await db.run('UPDATE mp_posts SET lock=999 WHERE id=1', {});
+    return r;
+  };
+  await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, gap: 0 });
+  assert.deepEqual(api.copies().map(p => p.chat_id), [5], 'the batch stopped after the first person');
+  assert.equal((await db.get('SELECT lock FROM mp_posts WHERE id=1', {})).lock, 999, 'the other worker keeps its lock');
+});
+
+test('Telegram asks to wait: the batch resumes at the same person, nobody skipped or doubled', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5, 6, 7]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending' WHERE id=1", {});
+  const send = api.sendMessage;
+  let limited = false;
+  api.sendMessage = async p => {
+    if (p.chat_id === 6 && p.entities && !limited) { limited = true; throw Object.assign(new Error('Too Many Requests'), { error_code: 429, parameters: { retry_after: 5 } }); }
+    return send(p);
+  };
+  const first = await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, gap: 0 });
+  assert.equal(first.limited, true);
+  assert.deepEqual(api.copies().map(p => p.chat_id), [5]);
+  await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, gap: 0 });
+  assert.deepEqual(api.copies().map(p => p.chat_id), [5, 6, 7]);
 });
