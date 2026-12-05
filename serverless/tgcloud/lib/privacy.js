@@ -44,6 +44,9 @@ function steps(u) {
     ['mp_clicks', 'DELETE FROM mp_clicks WHERE uid=:u', { ':u': u }],
     ['mp_erase', 'DELETE FROM mp_erase WHERE uid=:u', { ':u': u }],
     ['mp_optouts', 'DELETE FROM mp_optouts WHERE uid=:u', { ':u': u }],
+    // The table is created here too, so erasure works before any post has been sent.
+    ['mp_failures', 'CREATE TABLE IF NOT EXISTS mp_failures(post INTEGER NOT NULL,uid INTEGER NOT NULL,code TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(post,uid))', {}],
+    ['mp_failures', 'DELETE FROM mp_failures WHERE uid=:u', { ':u': u }],
     ['mp_lang', 'DELETE FROM mp_lang WHERE id=:u', { ':u': u }],
     // The newest invoice only checks a pending payment; the payment records themselves stay.
     ['mp_invoices', 'DELETE FROM mp_invoices WHERE uid=:u', { ':u': u }],

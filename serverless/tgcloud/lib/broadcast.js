@@ -21,6 +21,8 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS mp_payments(charge TEXT PRIMARY KEY,uid INTEGER NOT NULL,amount INTEGER NOT NULL,post INTEGER NOT NULL DEFAULT 0,at INTEGER NOT NULL,refunded INTEGER NOT NULL DEFAULT 0)',
   // The newest invoice per person. Only the invoice with this nonce can be paid.
   'CREATE TABLE IF NOT EXISTS mp_invoices(uid INTEGER PRIMARY KEY,nonce TEXT NOT NULL,post INTEGER NOT NULL DEFAULT 0,at INTEGER NOT NULL)',
+  // Who did not get a post, and the kind of error (no text of the error). Erased with the person's data.
+  'CREATE TABLE IF NOT EXISTS mp_failures(post INTEGER NOT NULL,uid INTEGER NOT NULL,code TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(post,uid))',
 ];
 export const BROADCAST_TABLES = ['mp_prefs', 'mp_posts', 'mp_owner_state', 'mp_clicks', 'mp_optouts', 'mp_payments'];
 // Price of turning ads off for good, in Telegram Stars.
@@ -253,6 +255,8 @@ export async function sendBatch({ db, api, postId, ownerId, now = Date.now(), ba
       } else {
         // Logged without the person's id: only the kind of failure is needed to find the cause.
         console.error('broadcast: send failed', { code: code ?? null, timedOut: Boolean(error?.timedOut), message: String(error?.description || error?.message || '').slice(0, 120) });
+        const kind = error?.timedOut ? 'timeout' : code != null ? `error ${code}` : 'other';
+        await db.run('INSERT INTO mp_failures(post,uid,code,at) VALUES(:p,:u,:c,:t) ON CONFLICT(post,uid) DO UPDATE SET code=excluded.code, at=excluded.at', { ':p': postId, ':u': id, ':c': kind, ':t': now });
         await db.run('UPDATE mp_posts SET failed=failed+1 WHERE id=:id AND lock=:t', { ':id': postId, ':t': token });
         if (code === 400 && /message to copy not found/i.test(String(error?.description || error?.message || ''))) break;
       }
@@ -429,6 +433,8 @@ export async function postsReport(db, now = Date.now()) {
   for (const p of posts) {
     lines.push(`${p.kind === 'ad' ? '🛍 Реклама' : '📢 Объявление'} · ${date(p.started || p.created)}${p.state === 'sending' ? ' · <i>не дослана</i>' : ''}`);
     lines.push(`Доставлено: <b>${p.sent}</b>${p.gone ? ` · заблокировали бота: ${p.gone}` : ''}`);
+    const kinds = await db.all('SELECT code, COUNT(*) AS n FROM mp_failures WHERE post=:p GROUP BY code ORDER BY n DESC', { ':p': p.id });
+    if (kinds.length) lines.push(`Не дошло: ${kinds.map(k => `${k.n} (${esc(k.code)})`).join(', ')}`);
     if (p.btn_url) lines.push(`Нажали на кнопку «${esc(p.btn_text)}»: <b>${p.clicks}</b>${pct(p.clicks, p.sent)}`);
     if (p.kind === 'ad') lines.push(`Купили «без рекламы»: ${p.optouts}${pct(p.optouts, p.sent)}`);
     lines.push('');

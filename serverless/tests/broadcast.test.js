@@ -171,6 +171,23 @@ test('a Telegram request that never answers is timed out and the batch goes on',
   assert.equal(r.post.state, 'done');
 });
 
+test('the owner sees how many people did not get a post, and why, without names', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5, 6, 7]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending' WHERE id=1", {});
+  const send = api.sendMessage;
+  api.sendMessage = p => {
+    if (p.chat_id === 6 && p.entities) { const e = Error('Internal'); e.code = 500; throw e; }
+    return send(p);
+  };
+  await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, gap: 0 });
+  const report = await postsReport(db);
+  assert.match(report, /Не дошло: 1 \(error 500\)/);
+  assert.doesNotMatch(report, /\b6\b/);
+});
+
 test('a runtime without timers still sends the whole batch', async () => {
   const db = fakeDb(), api = fakeApi();
   await users(db, api, [5, 6, 7]);
