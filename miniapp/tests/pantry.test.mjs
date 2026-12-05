@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
+import './ru-locale.mjs';
 import {pantryAmount,pantryDraft,pantryLabel,pantryCategories,matchesProduct,productArt} from '../pantry.js';
 import {ingredients} from '../recipes.js';
 

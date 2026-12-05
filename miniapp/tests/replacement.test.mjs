@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import './ru-locale.mjs';
 import {generatePlan,normalizeProfile,replacementOptions,quickReplacement,allowed} from '../planner.js';
 import {recipeById} from '../recipes.js';
 

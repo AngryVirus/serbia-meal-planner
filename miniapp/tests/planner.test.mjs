@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './ru-locale.mjs';
 import {ingredients,defaults,recipeById,recipes,cookingMethods} from '../recipes.js';
 import {generatePlan,pricePlan,createPricer,currentPrice,allowed,normalizeProfile,replacement,replaceWith,demands,leftoverItems} from '../planner.js';
 import {classify,catalogRows} from '../catalog.mjs';
