@@ -127,9 +127,12 @@ async function deliver(api, chatId, post, ownerId) {
 }
 
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+// The bot's runtime has no timers: a pause or a timeout there must not throw, it is simply skipped.
+const hasTimers = () => typeof setTimeout === 'function';
+const pause = ms => (ms > 0 && hasTimers() ? new Promise(resolve => setTimeout(resolve, ms)) : Promise.resolve());
 // A Telegram request that never answers must not hold the whole batch: it counts as not delivered.
 const withTimeout = (promise, ms) => {
+  if (!hasTimers()) return promise;
   let timer;
   const late = new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('Telegram did not answer in time'), { timedOut: true })), ms); });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));

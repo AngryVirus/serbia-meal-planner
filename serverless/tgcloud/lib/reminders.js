@@ -40,7 +40,8 @@ export function withReminderButton(markup, on, lang = 'ru') {
   return { inline_keyboard: markup.inline_keyboard.map(row => row.map(b => (b.callback_data === REMIND_ON || b.callback_data === REMIND_OFF ? reminderButton(on, lang) : b))) };
 }
 
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+// The bot's runtime has no timers: a pause there must not throw, it is simply skipped.
+const pause = ms => (ms > 0 && typeof setTimeout === 'function' ? new Promise(resolve => setTimeout(resolve, ms)) : Promise.resolve());
 
 // Sends the due reminders. The time is stored before sending, so a crash never
 // sends the same week twice. Users who blocked the bot are switched off.

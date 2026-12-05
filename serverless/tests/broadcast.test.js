@@ -171,6 +171,22 @@ test('a Telegram request that never answers is timed out and the batch goes on',
   assert.equal(r.post.state, 'done');
 });
 
+test('a runtime without timers still sends the whole batch', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await users(db, api, [5, 6, 7]);
+  await handlePlannerUpdate(msg(OWNER_ID, '/post'), { db, api });
+  await handlePlannerUpdate(msg(OWNER_ID, 'hi', 80), { db, api });
+  await db.run("UPDATE mp_posts SET state='sending' WHERE id=1", {});
+  const timer = globalThis.setTimeout;
+  globalThis.setTimeout = undefined;
+  try {
+    const r = await sendBatch({ db, api, postId: 1, ownerId: OWNER_ID, gap: 40 });
+    assert.deepEqual([r.post.sent, r.left, r.post.state], [3, 0, 'done']);
+  } finally {
+    globalThis.setTimeout = timer;
+  }
+});
+
 test('a call out of time stops early and leaves the rest for the next press', async () => {
   const db = fakeDb(), api = fakeApi();
   await users(db, api, [5, 6, 7]);
