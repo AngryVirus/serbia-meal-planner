@@ -197,7 +197,7 @@ test('owner can set the bot description; others cannot', async () => {
   assert(commands.some(([k, p]) => k === 'delete' && p.language_code === 'ru'));
   const sets = commands.filter(([k]) => k === 'set').map(([, p]) => p);
   assert.deepEqual(sets[0].scope, { type: 'default' });
-  assert.deepEqual(sets[0].commands.map(c => c.command), ['start', 'remind', 'help']);
+  assert.deepEqual(sets[0].commands.map(c => c.command), ['start', 'remind', 'help', 'paysupport']);
   assert.deepEqual(sets[1].scope, { type: 'chat', chat_id: OWNER_ID });
   assert(sets[1].commands.some(c => c.command === 'stats'));
   assert.match(api.calls.at(-1)[1].text, /обновлены/);
@@ -223,6 +223,6 @@ test('wipe skips tables that no longer exist', async () => {
   const cleared = [];
   const db = { run: async sql => { const m = sql.match(/^DELETE FROM (\w+)/); if (!m) return; if (m[1].startsWith('sd_')) throw Error('SQLITE_ERROR: no such table: ' + m[1]); cleared.push(m[1]); } };
   const result = await wipeUserData(db);
-  assert.deepEqual(result, ['mp_reminders', 'mp_activity', 'mp_prefs', 'mp_posts', 'mp_owner_state', 'mp_clicks', 'mp_optouts']);
-  assert.deepEqual(cleared, ['mp_reminders', 'mp_activity', 'mp_prefs', 'mp_posts', 'mp_owner_state', 'mp_clicks', 'mp_optouts']);
+  assert.deepEqual(result, ['mp_reminders', 'mp_activity', 'mp_prefs', 'mp_posts', 'mp_owner_state', 'mp_clicks', 'mp_optouts', 'mp_payments']);
+  assert.deepEqual(cleared, ['mp_reminders', 'mp_activity', 'mp_prefs', 'mp_posts', 'mp_owner_state', 'mp_clicks', 'mp_optouts', 'mp_payments']);
 });

@@ -16,6 +16,7 @@ export const COMMANDS = [
   { command: 'start', description: 'Собрать меню на неделю' },
   { command: 'remind', description: 'Напоминание раз в неделю' },
   { command: 'help', description: 'Как пользоваться' },
+  { command: 'paysupport', description: 'Вопрос по оплате звёздами' },
 ];
 // Seen only by the owner, in the owner's own chat.
 export const OWNER_COMMANDS = [

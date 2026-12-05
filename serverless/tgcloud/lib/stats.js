@@ -30,9 +30,11 @@ export async function usageStats(db, now = Date.now()) {
   try { blocked = (await db.get('SELECT COUNT(*) AS n FROM mp_prefs WHERE blocked=1', {}))?.n || 0; } catch {}
   let reminders = 0, adsOff = 0;
   try { adsOff = (await db.get('SELECT COUNT(*) AS n FROM mp_prefs WHERE no_ads=1', {}))?.n || 0; } catch {}
+  let stars = 0;
+  try { stars = (await db.get('SELECT COALESCE(SUM(amount),0) AS n FROM mp_payments WHERE refunded=0', {}))?.n || 0; } catch {}
   try { reminders = (await db.get('SELECT COUNT(*) AS n FROM mp_reminders WHERE active=1', {}))?.n || 0; } catch {}
   const n = v => Number(v) || 0;
-  return { total: n(row?.total), newWeek: n(row?.new_week), activeDay: n(row?.active_day), activeWeek: n(row?.active_week), listUsersWeek: n(row?.list_users_week), listsTotal: n(row?.lists_total), reminders: n(reminders), adsOff: n(adsOff), byDay, returning: n(back?.n), blocked: n(blocked) };
+  return { total: n(row?.total), newWeek: n(row?.new_week), activeDay: n(row?.active_day), activeWeek: n(row?.active_week), listUsersWeek: n(row?.list_users_week), listsTotal: n(row?.lists_total), reminders: n(reminders), adsOff: n(adsOff), stars: n(stars), byDay, returning: n(back?.n), blocked: n(blocked) };
 }
 
 const DAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
@@ -53,7 +55,7 @@ export function statsText(s) {
     `Отправили список покупок в бот за 7 дней: <b>${s.listUsersWeek}</b> чел.`,
     `Списков покупок за всё время: <b>${s.listsTotal}</b>`,
     `Включили напоминания: <b>${s.reminders}</b>`,
-    `Отказались от рекламы: <b>${s.adsOff || 0}</b>`,
+    `Купили «без рекламы»: <b>${s.adsOff || 0}</b>${s.stars ? ` · получено ${s.stars} ⭐` : ''}`,
     '',
     'Итоги рассылок: /posts',
     '',

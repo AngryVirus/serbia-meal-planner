@@ -29,7 +29,9 @@ try{
   const deployed=await client.batchDeploy(token,{expected_revision:remote.revision,manifest:Object.keys(sources),changed_sources:sources});
   const installed=await client.getFiles(token),comparison=compareModuleSources(sources,installed.canonical_modules);
   if(installed.revision!==deployed.revision||!comparison.matches_local)throw Error('Installed module verification failed');
-  result={revision:installed.revision,modules:Object.keys(sources).length,verified:true};
+  // New handlers (e.g. payments) need Telegram to send those update types too.
+  let webhook=await client.getWebhook(token);if(!webhook.in_sync)webhook=await client.syncWebhook(token);
+  result={revision:installed.revision,modules:Object.keys(sources).length,verified:true,updates:webhook.allowed_updates,routing_in_sync:webhook.in_sync};
  }else if(input.command==='revision'){const remote=await client.getFiles(token);result={revision:remote.revision,modules:Object.keys(remote.canonical_modules||{})};}
  else if(input.command==='routing')result=await client.getWebhook(token);
  else if(input.command==='sync')result=await client.syncWebhook(token);

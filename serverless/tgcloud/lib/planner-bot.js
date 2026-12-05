@@ -5,7 +5,7 @@ import { decodeShopList } from './shop-code.js';
 import { MEAL_PLANNER_URL } from './links.js';
 import { recordActivity, usageStats, statsText } from './stats.js';
 import { applyBotProfile } from './bot-profile.js';
-import { handleOwnerBroadcast, turnAdsOff, markReachable, openPostLink, postsReport, NO_ADS, POSTS_COMMAND } from './broadcast.js';
+import { handleOwnerBroadcast, markReachable, openPostLink, postsReport, offerNoAds, paymentDone, paySupport, refundNoAds, NO_ADS, POSTS_COMMAND } from './broadcast.js';
 import { REMIND_ON, REMIND_OFF, setReminder, reminderActive, reminderButton, withReminderButton } from './reminders.js';
 
 export { MEAL_PLANNER_URL };
@@ -104,13 +104,10 @@ export async function handlePlannerUpdate(update, { db, api }) {
     return;
   }
   if (cb && /^l\d{1,9}$/.test(cb.data || '')) { await openPostLink({ db, api, cb, uid, ownerId: OWNER_ID }); return; }
-  if (cb && new RegExp(`^${NO_ADS}\\d{0,9}$`).test(cb.data || '')) {
-    await turnAdsOff(db, uid, Number(cb.data.slice(NO_ADS.length)) || 0);
-    try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: 'Готово: рекламу больше присылать не будем. Важные новости приложения будут приходить.', show_alert: true }); } catch {}
-    const rows = (cb.message?.reply_markup?.inline_keyboard || []).map(row => row.filter(b => !String(b.callback_data || '').startsWith(NO_ADS))).filter(row => row.length);
-    if (api.editMessageReplyMarkup) { try { await api.editMessageReplyMarkup({ chat_id: uid, message_id: cb.message.message_id, reply_markup: { inline_keyboard: rows } }); } catch {} }
-    return;
-  }
+  if (cb && new RegExp(`^${NO_ADS}\\d{0,9}$`).test(cb.data || '')) { await offerNoAds({ db, api, cb, uid }); return; }
+  if (cb && uid === OWNER_ID && /^rf\d{1,15}$/.test(cb.data || '')) { await refundNoAds({ db, api, cb, ownerId: OWNER_ID }); return; }
+  if (!cb && msg.successful_payment) { await paymentDone({ db, api, msg, uid }); return; }
+  if (!cb && typeof msg.text === 'string' && /^\/paysupport(@\w+)?(\s|$)/i.test(msg.text.trim()) && uid !== OWNER_ID) { await paySupport({ db, api, msg, uid, ownerId: OWNER_ID }); return; }
   if (uid === OWNER_ID && await handleOwnerBroadcast({ db, api, msg: cb ? null : msg, cb, ownerId: OWNER_ID })) return;
   if (cb) {
     try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
