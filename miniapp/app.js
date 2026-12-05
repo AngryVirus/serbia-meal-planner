@@ -314,7 +314,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id==='recipe-search'
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='hide-price-note'){hidePriceNote=t.checked;storage();return;}if(t.dataset.check){if(t.checked)checked.add(t.dataset.check);else checked.delete(t.dataset.check);storage();render();$(`#item-${t.dataset.check}`)?.focus();}if(['budget','budget-range'].includes(t.id)&&t.checkValidity())render();});
 document.addEventListener('keydown',e=>{if(e.target.dataset.day!==undefined&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();selectedDay=e.key==='Home'?0:e.key==='End'?profile.days-1:(selectedDay+(e.key==='ArrowRight'?1:-1)+profile.days)%profile.days;render();$(`#day-${selectedDay}`).focus();}});
 $('#dialog').addEventListener('click',e=>{if(e.target===$('#dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
-function openLink(url){const tg=window.Telegram?.WebApp;try{if(tg?.openTelegramLink&&tg.initData){tg.openTelegramLink(url);return;}}catch{}window.open(url,'_blank','noopener');}
+function openLink(url){const tg=window.Telegram?.WebApp;try{if(tg?.openTelegramLink&&(tg.initData||tg.platform&&tg.platform!=='unknown')){tg.openTelegramLink(url);return;}}catch{}window.open(url,'_blank','noopener');}
 function syncTelegram(){const tg=window.Telegram?.WebApp;if(!tg)return;try{tg.ready();tg.expand();tg.setHeaderColor('#fbf6ec');tg.setBackgroundColor('#fbf6ec');if(route==='home')tg.BackButton.hide();else tg.BackButton.show();}catch{}}
 window.addEventListener('hashchange',()=>render(true));
 await loadCatalog();render();

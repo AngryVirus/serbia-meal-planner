@@ -21,7 +21,7 @@ const remindText = on => on
 const HELP = [
   '<b>Как пользоваться</b>',
   '',
-  '1. Нажмите «🍽 План питания на неделю».',
+  '1. Нажмите «🍽 Меню на неделю» внизу экрана.',
   '2. Ответьте на несколько вопросов: бюджет, сколько вас, что вы не едите, в каких магазинах покупаете.',
   '3. Получите меню на 7 дней с рецептами и ценой каждого блюда.',
   '',
@@ -31,10 +31,25 @@ const HELP = [
   '',
   'Цены берутся из открытых прайсов магазинов Сербии и обновляются каждый день. Цена в магазине может немного отличаться.',
   '',
-  '/remind — напоминание раз в неделю собрать новое меню.',
+  '«🔔 Напоминание» — раз в неделю напомню собрать новое меню.',
+  '',
+  'Вопрос по оплате звёздами — /paysupport.',
 ].join('\n');
 
-const TEXT = '<b>План питания на неделю</b>\n\nНажмите кнопку ниже: приложение составит меню из рецептов по ценам магазинов Сербии.';
+const TEXT = '<b>План питания на неделю</b>\n\nНажмите «🍽 Меню на неделю» внизу экрана: приложение составит меню из рецептов по ценам магазинов Сербии.\n\nКнопки внизу можно спрятать и снова открыть значком ⌘ справа от поля ввода.';
+
+// Buttons under the input field instead of commands. A press sends the button's
+// text, which is handled as the matching command.
+export const BUTTONS = { menu: '🍽 Меню на неделю', remind: '🔔 Напоминание', help: '❓ Как пользоваться' };
+const OWNER_BUTTONS = { stats: '📊 Статистика', posts: '📬 Итоги рассылок', post: '📢 Объявление', ad: '🛍 Реклама' };
+const BUTTON_COMMANDS = { [BUTTONS.remind]: '/remind', [BUTTONS.help]: '/help' };
+const OWNER_BUTTON_COMMANDS = { [OWNER_BUTTONS.stats]: '/stats', [OWNER_BUTTONS.posts]: '/posts', [OWNER_BUTTONS.post]: '/post', [OWNER_BUTTONS.ad]: '/ad' };
+
+export function mainKeyboard(owner = false) {
+  const rows = [[{ text: BUTTONS.menu, web_app: { url: MEAL_PLANNER_URL } }], [{ text: BUTTONS.remind }, { text: BUTTONS.help }]];
+  if (owner) rows.push([{ text: OWNER_BUTTONS.stats }, { text: OWNER_BUTTONS.posts }], [{ text: OWNER_BUTTONS.post }, { text: OWNER_BUTTONS.ad }]);
+  return { keyboard: rows, resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Выберите кнопку ниже' };
+}
 
 export function plannerKeyboard(reminder = null) {
   const rows = [[{ text: '🍽 План питания на неделю', web_app: { url: MEAL_PLANNER_URL } }]];
@@ -77,11 +92,15 @@ export function toggleListItem(markup, data) {
 
 export async function handlePlannerUpdate(update, { db, api }) {
   const cb = update.callback_query;
-  const msg = cb?.message || update.message;
+  let msg = cb?.message || update.message;
   const from = cb?.from || msg?.from;
   const uid = from?.id;
   if (!Number.isSafeInteger(uid) || uid <= 0 || from.is_bot) return;
   if (msg?.chat?.type !== 'private' || msg.chat.id !== uid) return;
+  if (!cb && typeof msg.text === 'string') {
+    const command = BUTTON_COMMANDS[msg.text.trim()] || (uid === OWNER_ID ? OWNER_BUTTON_COMMANDS[msg.text.trim()] : null);
+    if (command) msg = { ...msg, text: command };
+  }
   const start0 = !cb && typeof msg.text === 'string' ? msg.text.match(/^\/start ([LN][A-Za-z0-9_-]+)$/) : null;
   const items0 = start0 ? decodeShopList(start0[1]) : null;
   try { await recordActivity(db, uid, { list: Boolean(items0?.length) }); } catch {}
@@ -150,5 +169,5 @@ export async function handlePlannerUpdate(update, { db, api }) {
     await api.sendMessage({ chat_id: uid, text: `Данные пользователей очищены: ${tables.length} таблиц.`, link_preview_options: { is_disabled: true } });
     return;
   }
-  await api.sendMessage({ chat_id: uid, text: TEXT, parse_mode: 'HTML', reply_markup: plannerKeyboard(reminder), link_preview_options: { is_disabled: true } });
+  await api.sendMessage({ chat_id: uid, text: TEXT, parse_mode: 'HTML', reply_markup: mainKeyboard(uid === OWNER_ID), link_preview_options: { is_disabled: true } });
 }

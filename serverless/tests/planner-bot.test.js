@@ -34,7 +34,23 @@ test('any private message gets the meal planner web app button', async () => {
   const [method, params] = api.calls[0];
   assert.equal(method, 'sendMessage');
   assert.equal(params.chat_id, 5);
-  assert.equal(params.reply_markup.inline_keyboard[0][0].web_app.url, MEAL_PLANNER_URL);
+  assert.equal(params.reply_markup.keyboard[0][0].web_app.url, MEAL_PLANNER_URL);
+  assert.equal(params.reply_markup.is_persistent, true);
+  assert.equal(params.reply_markup.keyboard.length, 2, 'users do not see owner buttons');
+});
+
+test('buttons under the input field work like commands', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await handlePlannerUpdate(privateMessage(5, '❓ Как пользоваться'), { db, api });
+  assert.match(api.calls.at(-1)[1].text, /Как пользоваться/);
+  await handlePlannerUpdate(privateMessage(5, '🔔 Напоминание'), { db, api });
+  assert.match(api.calls.at(-1)[1].text, /Напоминание выключено/);
+  await handlePlannerUpdate(privateMessage(5, '📊 Статистика'), { db, api });
+  assert.doesNotMatch(api.calls.at(-1)[1].text, /Статистика бота/, 'owner buttons do nothing for others');
+  await handlePlannerUpdate(privateMessage(OWNER_ID, '/start'), { db, api });
+  assert.equal(api.calls.at(-1)[1].reply_markup.keyboard.length, 4);
+  await handlePlannerUpdate(privateMessage(OWNER_ID, '📊 Статистика'), { db, api });
+  assert.match(api.calls.at(-1)[1].text, /Статистика бота/);
 });
 
 test('button press is acknowledged and answered with the planner', async () => {
@@ -129,8 +145,8 @@ import { sendWeeklyReminders, reminderActive, REMIND_ON, REMIND_OFF, WEEK_GAP } 
 test('reminder button turns weekly reminders on and off', async () => {
   const api = fakeApi(), db = fakeDb();
   api.editMessageReplyMarkup = async p => { api.calls.push(['editMessageReplyMarkup', p]); return true; };
-  await handlePlannerUpdate(privateMessage(5, '/start'), { db, api });
-  const keyboard = api.calls[0][1].reply_markup;
+  await handlePlannerUpdate(privateMessage(5, '/help'), { db, api });
+  const keyboard = api.calls.at(-1)[1].reply_markup;
   assert.equal(keyboard.inline_keyboard[1][0].callback_data, REMIND_ON);
   const press = data => ({ callback_query: { id: 'c', from: { id: 5 }, data, message: { message_id: 30, chat: { id: 5, type: 'private' }, reply_markup: keyboard } } });
   await handlePlannerUpdate(press(REMIND_ON), { db, api });
@@ -138,7 +154,7 @@ test('reminder button turns weekly reminders on and off', async () => {
   const edit = api.calls.find(c => c[0] === 'editMessageReplyMarkup')[1];
   assert.equal(edit.reply_markup.inline_keyboard[1][0].callback_data, REMIND_OFF);
   assert.equal(edit.reply_markup.inline_keyboard[0][0].web_app.url, MEAL_PLANNER_URL);
-  await handlePlannerUpdate(privateMessage(5, 'hi'), { db, api });
+  await handlePlannerUpdate(privateMessage(5, '/help'), { db, api });
   assert.equal(api.calls.at(-1)[1].reply_markup.inline_keyboard[1][0].callback_data, REMIND_OFF);
   await handlePlannerUpdate(press(REMIND_OFF), { db, api });
   assert.equal(await reminderActive(db, 5), false);
