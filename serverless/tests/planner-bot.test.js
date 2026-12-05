@@ -51,6 +51,24 @@ async function seedFeatures(db, uid, { paying = false } = {}) {
 
 const left = (db, sql) => db.connection.prepare(sql).get().n;
 
+// A private message from someone whose Telegram app is set to the given language code.
+const privateMessageIn = (uid, text, code) => ({ message: { message_id: 10, chat: { id: uid, type: 'private' }, from: { id: uid, language_code: code }, text } });
+
+test('Serbian and English users get their own language; others get Russian', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await handlePlannerUpdate(privateMessageIn(7, '/help', 'sr-Latn'), { db, api });
+  assert.match(api.calls.at(-1)[1].text, /Kako se koristi/);
+  await handlePlannerUpdate(privateMessageIn(8, '/start', 'en-US'), { db, api });
+  assert.match(api.calls.at(-1)[1].text, /Weekly meal plan/);
+  await handlePlannerUpdate(privateMessageIn(9, '/help', 'de'), { db, api });
+  assert.match(api.calls.at(-1)[1].text, /Как пользоваться/);
+  await handlePlannerUpdate(privateMessageIn(7, '❓ Kako se koristi', 'sr'), { db, api });
+  assert.match(api.calls.at(-1)[1].text, /Kako se koristi/);
+  // The language is remembered for messages that come without a reply.
+  const row = await db.get('SELECT lang FROM mp_lang WHERE id=:u', { ':u': 7 });
+  assert.equal(row.lang, 'sr');
+});
+
 test('any private message gets the meal planner web app button', async () => {
   const api = fakeApi();
   await handlePlannerUpdate(privateMessage(5, '/start'), { db: fakeDb(), api });
@@ -256,15 +274,18 @@ test('owner can set the bot description; others cannot', async () => {
   await handlePlannerUpdate(privateMessage(5, PROFILE_COMMAND), { db, api });
   assert.equal(set.length, 0);
   await handlePlannerUpdate(privateMessage(OWNER_ID, PROFILE_COMMAND), { db, api });
-  assert.equal(set.length, 2);
+  // Russian, Serbian and English: a short and a long description each.
+  assert.equal(set.length, 6);
   assert(set[1].description.length <= 512);
   assert(commands.some(([k, p]) => k === 'delete' && p.scope.type === 'default' && !p.language_code));
   assert(commands.some(([k, p]) => k === 'delete' && p.language_code === 'ru'));
   const sets = commands.filter(([k]) => k === 'set').map(([, p]) => p);
   assert.deepEqual(sets[0].scope, { type: 'default' });
   assert.deepEqual(sets[0].commands.map(c => c.command), ['start', 'remind', 'help', 'paysupport']);
-  assert.deepEqual(sets[1].scope, { type: 'chat', chat_id: OWNER_ID });
-  assert(sets[1].commands.some(c => c.command === 'stats'));
+  assert.equal(sets[1].language_code, 'sr');
+  assert.equal(sets[2].language_code, 'en');
+  assert.deepEqual(sets[3].scope, { type: 'chat', chat_id: OWNER_ID });
+  assert(sets[3].commands.some(c => c.command === 'stats'));
   assert.match(api.calls.at(-1)[1].text, /обновлены/);
 });
 

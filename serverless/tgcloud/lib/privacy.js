@@ -2,38 +2,13 @@
 // keyed by that person's Telegram id are touched. Kept on purpose: the owner's own
 // records, the public price tables, bans and roles (abuse protection), and payment
 // records (accounting and refunds).
+import { S, t } from './i18n.js';
+
 export const PRIVACY_COMMAND_RE = /^\/privacy(@\w+)?(\s|$)/i;
 export const ERASE_ASK = 'ea', ERASE_YES = 'ey', ERASE_NO = 'en';
 
-export const PRIVACY_TEXT = [
-  '<b>Ваши данные и конфиденциальность</b>',
-  '',
-  'Что хранит бот:',
-  '• номер вашего аккаунта Telegram;',
-  '• даты первого и последнего визита и число списков покупок, которые вы отправили в бот (без содержимого списков);',
-  '• включено ли напоминание раз в неделю;',
-  '• если вы отключили рекламу за звёзды, — отметка об этом, запись об оплате и служебная запись о последнем счёте;',
-  '• нажатия на ссылки в рассылках;',
-  '• служебные записи: число ваших сообщений за последнюю минуту (очищается раз в неделю) и номера обработанных сообщений Telegram (7 дней), чтобы одно сообщение не обрабатывалось дважды;',
-  '',
-  'Чего бот не хранит: меню, рецепты, список покупок и настройки приложения. Они остаются в браузере вашего устройства, приложение не отправляет их на сервер. В этом боте текст ваших сообщений (кроме команд и кнопок) не сохраняется. Текст /paysupport передаётся владельцу в Telegram и в базе не остаётся.',
-  '',
-  'Сроки хранения: записи о нажатиях на ссылки хранятся 90 дней (после этого остаётся только общее число нажатий у рассылки). Служебные записи очищаются каждую неделю. Записи об оплатах хранятся для учёта и возвратов: возвращённые — 3 года после оплаты; оплата, за которую реклама отключена навсегда, — пока реклама отключена. Остальные данные хранятся, пока вы сами их не удалите.',
-  '',
-  'Владелец бота может присылать объявления и рекламу. Под рекламой есть кнопка «Отключить рекламу» за 50 ⭐ — навсегда.',
-  '',
-  'Удалить свои данные можно кнопкой ниже. Удаляется всё перечисленное выше, кроме записей об оплатах и отметки «реклама отключена», пока она оплачена.',
-  '',
-  'Вопросы по оплате и данным — /paysupport.',
-].join('\n');
-
-export const ERASE_QUESTION = [
-  '<b>Удалить ваши данные?</b>',
-  '',
-  'Будут удалены: напоминание, даты визитов и число списков, отметки о нажатиях на ссылки в рассылках и служебная запись о счёте за рекламу.',
-  '',
-  'Записи об оплатах и оплаченная отметка «реклама отключена» останутся. Отменить удаление будет нельзя.',
-].join('\n');
+export function privacyText(lang = 'ru') { return t(lang, S.privacyText); }
+export function eraseQuestion(lang = 'ru') { return t(lang, S.eraseQuestion); }
 
 // One-time confirmation of a deletion. The question carries a token; the "yes" button works only
 // once, only with the newest token, and only for 10 minutes. Starting again or answering "no"
@@ -69,6 +44,7 @@ function steps(u) {
     ['mp_clicks', 'DELETE FROM mp_clicks WHERE uid=:u', { ':u': u }],
     ['mp_erase', 'DELETE FROM mp_erase WHERE uid=:u', { ':u': u }],
     ['mp_optouts', 'DELETE FROM mp_optouts WHERE uid=:u', { ':u': u }],
+    ['mp_lang', 'DELETE FROM mp_lang WHERE id=:u', { ':u': u }],
     // The newest invoice only checks a pending payment; the payment records themselves stay.
     ['mp_invoices', 'DELETE FROM mp_invoices WHERE uid=:u', { ':u': u }],
     ['mp_rate', 'DELETE FROM mp_rate WHERE uid=:u', { ':u': u }],

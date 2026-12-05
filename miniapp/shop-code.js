@@ -51,7 +51,7 @@ export function decodeShopList(code) {
     const item = SHOP_ITEMS[index];
     if (!item || items.some(x => x.key === item[0])) return null;
     const value = item[2] === 'pcs' ? raw : old || raw <= 40 ? raw * 100 : 4000 + (raw - 40) * 500;
-    items.push({ key: item[0], name: item[1], amount: formatAmount(value, item[2]) });
+    items.push({ key: item[0], name: item[1], amount: formatAmount(value, item[2]), value, unit: item[2] });
   }
   return items;
 }

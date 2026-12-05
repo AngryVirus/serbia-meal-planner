@@ -7,6 +7,7 @@
 // nobody gets the same post twice.
 import { addColumnIfMissing } from './columns.js';
 import { MONETIZATION_OPEN } from './config.js';
+import { S, t, langOf, storedLang } from './i18n.js';
 
 const ADS_OFF_TEXT = 'Реклама сейчас не отправляется: продажа и показ рекламы включатся позже. Объявления для всех (/news) работают как обычно.';
 const TABLES = [
@@ -378,13 +379,13 @@ async function syncNoAds(db, uid) {
 
 // The first press on a post's link button is counted, then the button turns
 // into the real link in that person's message: the next press opens it.
-export async function openPostLink({ db, api, cb, uid, ownerId, now = Date.now() }) {
+export async function openPostLink({ db, api, cb, uid, ownerId, now = Date.now(), lang = 'ru' }) {
   await ensureBroadcastTables(db);
   const id = Number(cb.data.slice(1)), post = await getPost(db, id);
   if (!post?.btn_url) { try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {} return; }
   if (uid !== ownerId) await db.run('INSERT OR IGNORE INTO mp_clicks(post,uid,at) VALUES(:p,:u,:now)', { ':p': id, ':u': uid, ':now': now });
   const rows = (cb.message?.reply_markup?.inline_keyboard || []).map(row => row.map(b => (b.callback_data === cb.data ? { text: b.text, url: post.btn_url } : b)));
-  try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: 'Нажмите кнопку ещё раз — откроется ссылка.' }); } catch {}
+  try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: t(lang, S.linkAgain) }); } catch {}
   if (rows.length && api.editMessageReplyMarkup) { try { await api.editMessageReplyMarkup({ chat_id: uid, message_id: cb.message.message_id, reply_markup: { inline_keyboard: rows } }); } catch {} }
 }
 
@@ -421,31 +422,28 @@ export async function adsOffCount(db) {
 
 // ── Paid "no ads" (Telegram Stars) ──────────────────────────────────────────
 
-const noAdsDescription = `Бот больше не будет присылать вам рекламу — навсегда, оплата один раз. Объявления о новых функциях приложения останутся.`;
-
 // The invoice payload: "noads:<post>:<nonce>". The nonce identifies the newest invoice.
 const PAYLOAD = /^noads:(\d{1,9}):([a-z0-9]{6,24})$/;
-const STALE = 'Этот счёт устарел. Нажмите кнопку под рекламой ещё раз.';
 const newNonce = now => now.toString(36) + Math.random().toString(36).slice(2, 10);
 
 // The button under an ad: sends the invoice, or says ads are already off. The newest
 // invoice replaces the older ones, so two open invoices cannot both be paid.
-export async function offerNoAds({ db, api, cb, uid, now = Date.now(), open = MONETIZATION_OPEN }) {
+export async function offerNoAds({ db, api, cb, uid, now = Date.now(), open = MONETIZATION_OPEN, lang = 'ru' }) {
   await ensureBroadcastTables(db);
   const postId = Number(cb.data.slice(NO_ADS.length)) || 0;
   if (await hasNoAds(db, uid)) {
-    try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: 'Реклама у вас уже отключена.', show_alert: true }); } catch {}
+    try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: t(lang, S.noAdsAlreadyOff), show_alert: true }); } catch {}
     return;
   }
   // No new sale while the switch is off (see config.js). Existing invoices are unaffected.
   if (!open) {
-    try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: 'Покупка «без рекламы» пока недоступна.', show_alert: true }); } catch {}
+    try { await api.answerCallbackQuery({ callback_query_id: cb.id, text: t(lang, S.noAdsUnavailable), show_alert: true }); } catch {}
     return;
   }
   try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
   const nonce = newNonce(now);
   await db.run('INSERT INTO mp_invoices(uid,nonce,post,at) VALUES(:u,:n,:p,:now) ON CONFLICT(uid) DO UPDATE SET nonce=excluded.nonce,post=excluded.post,at=excluded.at', { ':u': uid, ':n': nonce, ':p': postId, ':now': now });
-  await api.sendInvoice({ chat_id: uid, title: 'Без рекламы', description: noAdsDescription, payload: `${NO_ADS_PAYLOAD}:${postId}:${nonce}`, currency: 'XTR', prices: [{ label: 'Без рекламы навсегда', amount: NO_ADS_PRICE }] });
+  await api.sendInvoice({ chat_id: uid, title: t(lang, S.noAdsTitle), description: t(lang, S.noAdsDescription), payload: `${NO_ADS_PAYLOAD}:${postId}:${nonce}`, currency: 'XTR', prices: [{ label: t(lang, S.noAdsLabel), amount: NO_ADS_PRICE }] });
 }
 
 // Telegram asks right before the payment whether the bot accepts it. Accepted only for
@@ -454,21 +452,22 @@ export async function offerNoAds({ db, api, cb, uid, now = Date.now(), open = MO
 export async function answerCheckout({ db, api, query }) {
   await ensureBroadcastTables(db);
   const uid = Number(query?.from?.id);
+  const lang = langOf(query?.from?.language_code);
   const match = PAYLOAD.exec(String(query?.invoice_payload || ''));
   const reply = (ok, error_message) => api.answerPreCheckoutQuery(ok
     ? { pre_checkout_query_id: query.id, ok: true }
     : { pre_checkout_query_id: query.id, ok: false, error_message });
-  if (query?.currency !== 'XTR' || query?.total_amount !== NO_ADS_PRICE || !match || !Number.isSafeInteger(uid)) return reply(false, STALE);
-  if (await hasNoAds(db, uid)) return reply(false, 'Реклама уже отключена, повторно платить не нужно.');
+  if (query?.currency !== 'XTR' || query?.total_amount !== NO_ADS_PRICE || !match || !Number.isSafeInteger(uid)) return reply(false, t(lang, S.noAdsStale));
+  if (await hasNoAds(db, uid)) return reply(false, t(lang, S.noAdsRepeat));
   const invoice = await db.get('SELECT nonce FROM mp_invoices WHERE uid=:u', { ':u': uid });
-  if (invoice?.nonce !== match[2]) return reply(false, STALE);
+  if (invoice?.nonce !== match[2]) return reply(false, t(lang, S.noAdsStale));
   return reply(true);
 }
 
 // A payment is recorded first, under its Telegram charge id, so a repeated message
 // finds the record and changes nothing new. A payment that does not match our invoice
 // is recorded as 'check': nobody gets "no ads" from it, and the owner decides.
-export async function paymentDone({ db, api, msg, uid, ownerId, now = Date.now() }) {
+export async function paymentDone({ db, api, msg, uid, ownerId, now = Date.now(), lang = 'ru' }) {
   await ensureBroadcastTables(db);
   const pay = msg.successful_payment || {};
   const charge = String(pay.telegram_payment_charge_id || '');
@@ -476,7 +475,7 @@ export async function paymentDone({ db, api, msg, uid, ownerId, now = Date.now()
   const postId = match ? Number(match[1]) : 0;
   const amount = Number(pay.total_amount) || 0;
   if (!charge) {
-    await api.sendMessage({ chat_id: uid, text: 'Оплата получена, но Telegram не передал её номер. Владелец проверит её — /paysupport.' });
+    await api.sendMessage({ chat_id: uid, text: t(lang, S.paidNoId) });
     await api.sendMessage({ chat_id: ownerId, text: `Оплата от ${uid} пришла без номера операции. Проверьте её в Telegram Stars.` });
     return;
   }
@@ -494,7 +493,7 @@ export async function paymentDone({ db, api, msg, uid, ownerId, now = Date.now()
   }
   const row = await db.get('SELECT ref_id,amount,notice FROM mp_payments WHERE charge=:c', { ':c': charge });
   if (row?.notice === 'active') {
-    await api.sendMessage({ chat_id: uid, text: '✅ Спасибо! Реклама отключена навсегда. Объявления о новых функциях приложения будут приходить как раньше.\n\nЕсли что-то не так с оплатой — /paysupport.' });
+    await api.sendMessage({ chat_id: uid, text: t(lang, S.noAdsDone) });
     await db.run("UPDATE mp_payments SET notice='' WHERE charge=:c", { ':c': charge });
   } else if (row?.notice === 'repeat' || row?.notice === 'check') {
     // The owner's notice goes first and is cleared only after it was sent.
@@ -504,8 +503,8 @@ export async function paymentDone({ db, api, msg, uid, ownerId, now = Date.now()
     await api.sendMessage({ chat_id: ownerId, text, reply_markup: refundMarkup(amount, row.ref_id) });
     await db.run("UPDATE mp_payments SET notice='' WHERE charge=:c", { ':c': charge });
     const personText = row.notice === 'repeat'
-      ? `Реклама уже отключена, поэтому вторая оплата (${amount} ⭐) не нужна. Владелец получил вопрос и решит, вернуть ли её, — /paysupport.`
-      : 'Оплата получена, но она не совпала с нашим счётом. Передал владельцу — он проверит и ответит здесь.';
+      ? t(lang, S.paidDuplicate, { amount })
+      : t(lang, S.paidMismatch);
     await api.sendMessage({ chat_id: uid, text: personText }).catch(() => {});
   }
 }
@@ -532,11 +531,11 @@ async function settlePayment({ db, api, charge, postId = 0 }) {
 
 // /paysupport: Telegram requires it for bots that take Stars. The person's
 // words go to the owner with a refund button.
-export async function paySupport({ db, api, msg, uid, ownerId }) {
+export async function paySupport({ db, api, msg, uid, ownerId, lang = 'ru' }) {
   await ensureBroadcastTables(db);
   const words = String(msg.text || '').replace(/^\/paysupport(@\w+)?/i, '').trim();
   if (!words) {
-    await api.sendMessage({ chat_id: uid, text: `Вопрос по оплате? Напишите его одним сообщением после команды, например:\n\n/paysupport реклама всё равно приходит\n\nЕсли вы оплатили «без рекламы» и передумали, звёзды можно вернуть.` });
+    await api.sendMessage({ chat_id: uid, text: t(lang, S.paysupportAsk) });
     return;
   }
   const pay = await db.get('SELECT ref_id,charge,amount,refunded,status FROM mp_payments WHERE uid=:u ORDER BY at DESC, charge DESC LIMIT 1', { ':u': uid });
@@ -544,7 +543,7 @@ export async function paySupport({ db, api, msg, uid, ownerId }) {
   lines.push(pay ? `Оплата: ${pay.amount} ⭐${pay.refunded ? ' — уже возвращена' : ''}${pay.status === 'check' ? ' — нужна проверка' : ''}` : 'Оплат от этого пользователя нет.');
   const markup = pay && !pay.refunded ? refundMarkup(pay.amount, pay.ref_id) : undefined;
   await api.sendMessage({ chat_id: ownerId, text: lines.join('\n'), parse_mode: 'HTML', reply_markup: markup });
-  await api.sendMessage({ chat_id: uid, text: 'Передал ваш вопрос. Ответим здесь, в боте.' });
+  await api.sendMessage({ chat_id: uid, text: t(lang, S.paysupportSent) });
 }
 
 // Owner's refund button: returns the newest payment that is not refunded yet. "No ads"
@@ -626,7 +625,10 @@ async function finishRefund({ db, api, pay, ref_id, answer }) {
     return;
   }
   const stillOff = await hasNoAds(db, pay.uid);
-  try { await api.sendMessage({ chat_id: pay.uid, text: `↩️ Вернули ${pay.amount} ⭐. ${stillOff ? 'Реклама по-прежнему отключена: у вас есть другая оплата.' : 'Реклама снова будет приходить, отключить её можно кнопкой под любой рекламой.'}` }); } catch {}
+  try {
+    const lang = await storedLang(db, pay.uid);
+    await api.sendMessage({ chat_id: pay.uid, text: t(lang, S.refundedNotice, { amount: pay.amount, tail: t(lang, stillOff ? S.refundedStillOff : S.refundedOn) }) });
+  } catch {}
   await answer(`Готово: ${pay.amount} ⭐ возвращены пользователю ${pay.uid}.`);
 }
 
