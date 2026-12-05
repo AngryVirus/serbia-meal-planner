@@ -236,6 +236,12 @@ test('too long posts are refused before the preview', async () => {
   assert.match(api.last('sendMessage').text, /Сократите его на 8 симв/);
 });
 
+test('the owner who types /paysupport gets the help text, not the menu', async () => {
+  const db = fakeDb(), api = fakeApi();
+  await handlePlannerUpdate(msg(OWNER_ID, '/paysupport'), { db, api });
+  assert.match(api.last('sendMessage').text, /одним сообщением после команды/);
+});
+
 test('/paysupport reaches the owner, who can refund', async () => {
   const db = fakeDb(), api = fakeApi();
   await handlePlannerUpdate({ message: { message_id: 31, chat: { id: 7, type: 'private' }, from: { id: 7 }, successful_payment: { currency: 'XTR', total_amount: NO_ADS_PRICE, invoice_payload: 'noads:0', telegram_payment_charge_id: 'ch7' } } }, { db, api });

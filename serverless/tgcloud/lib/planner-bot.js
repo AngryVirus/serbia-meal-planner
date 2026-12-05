@@ -190,7 +190,12 @@ async function routePlannerUpdate(update, { db, api, now, open }) {
   if (cb && NO_ADS_BUTTON.test(cb.data || '')) { await offerNoAds({ db, api, cb, uid, open, lang }); return; }
   if (cb && uid === OWNER_ID && /^r[fpo][0-9a-z]{0,40}$/.test(cb.data || '')) { await refundNoAds({ db, api, cb, ownerId: OWNER_ID }); return; }
   if (!cb && msg.successful_payment) { await paymentDone({ db, api, msg, uid, ownerId: OWNER_ID, now, lang }); return; }
-  if (!cb && typeof msg.text === 'string' && /^\/paysupport(@\w+)?(\s|$)/i.test(msg.text.trim()) && uid !== OWNER_ID) { await paySupport({ db, api, msg, uid, ownerId: OWNER_ID, lang }); return; }
+  if (!cb && typeof msg.text === 'string' && /^\/paysupport(@\w+)?(\s|$)/i.test(msg.text.trim())) {
+    // The owner has no one to write to, so the help text is shown instead of a message to themselves.
+    if (uid === OWNER_ID) await api.sendMessage({ chat_id: uid, text: t(lang, S.paysupportAsk) });
+    else await paySupport({ db, api, msg, uid, ownerId: OWNER_ID, lang });
+    return;
+  }
   if (uid === OWNER_ID && await handleOwnerBroadcast({ db, api, msg: cb ? null : msg, cb, ownerId: OWNER_ID, open })) return;
   if (cb && (cb.data === ERASE_ASK || cb.data === ERASE_NO || cb.data === ERASE_YES || /^ey[0-9a-z]{4,30}$/.test(cb.data || ''))) {
     try { await api.answerCallbackQuery({ callback_query_id: cb.id }); } catch {}
