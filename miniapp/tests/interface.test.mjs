@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 
-test('user can configure, generate, replace, inspect and check off shopping items',async()=>{
+test('user can configure, generate, replace, inspect and check off shopping items',async(t)=>{
  const html=await fs.readFile(new URL('../index.html',import.meta.url),'utf8');
  const dom=new JSDOM(html,{url:'https://meal.test/',pretendToBeVisual:true});
  const w=dom.window;
@@ -17,6 +17,9 @@ test('user can configure, generate, replace, inspect and check off shopping item
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
  const catalog=JSON.parse(await fs.readFile(new URL('../data/catalog.json',import.meta.url),'utf8'));
+ // This fixture must stay usable after its real prices expire. Only Date is mocked;
+ // UI timers still run normally and production freshness checks remain enabled.
+ t.mock.timers.enable({apis:['Date'],now:Date.parse(catalog.fetchedAt)});
  globalThis.fetch=async()=>({ok:true,json:async()=>catalog});
  await import('../app.js?interface-test');
  const click=selector=>{const el=w.document.querySelector(selector);assert(el,selector);el.click();};
