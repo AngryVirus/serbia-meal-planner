@@ -42,3 +42,14 @@ dialog{width:min(600px,calc(100% - 24px));max-height:90dvh;border:0;border-radiu
 @media(max-width:540px){.welcome-benefits{grid-template-columns:1fr;gap:16px;margin:24px 6px}.welcome-benefits article{display:grid;grid-template-columns:36px 1fr;gap:0 12px;padding:0}.welcome-benefits svg{grid-column:1;grid-row:1/3;margin:2px 0 0}.welcome-benefits h3{grid-column:2;font-size:1rem}.welcome-benefits p{grid-column:2;font-size:.875rem}.bottom-nav button{font-size:.625rem}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.pantry-tile:hover .product-art,button:active:not(:disabled){transform:none}}
 @media print{.header,.bottom-nav,.toolbar,.actions,.icon-button,.skip,.toast,.week-tabs,.intro,.catalog-note{display:none!important}#main{padding:0;max-width:none}.layout{display:block}.summary{position:static}.shopping-row{break-inside:avoid}.panel{box-shadow:none}.print-only{display:block}body{background:white}}
+
+.price-freshness { margin: 16px 0; padding: 14px; border: 1px solid #ccd6de; border-radius: 16px; background: #fffdf8; }
+.price-freshness summary { cursor: pointer; font-weight: 650; }
+.price-freshness ul,.basket-comparison { list-style: none; padding: 0; margin: 12px 0; }
+.price-freshness li,.basket-comparison li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid #e0e5e8; }
+.price-freshness small,.basket-comparison small { flex-basis: 100%; overflow-wrap: anywhere; }
+.feed-status { font-size: .85rem; font-weight: 650; }
+.feed-status.fresh { color: #24623f; }
+.feed-status.stale,.feed-status.unavailable { color: #9b342b; }
+.comparison-saving { background: #edf3ed; padding: 12px; border-radius: 12px; }
+.basket-comparison strong { flex: 1 1 180px; overflow-wrap: anywhere; }

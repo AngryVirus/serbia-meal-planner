@@ -5,4 +5,5 @@ import c from './ui-c.js';
 import d from './ui-d.js';
 import e from './ui-e.js';
 
-export const UI=Object.assign({},a,b,c,d,e);
+import prices from './ui-prices.js';
+export const UI=Object.assign({},a,b,c,d,e,prices);

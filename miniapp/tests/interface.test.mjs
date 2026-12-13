@@ -76,6 +76,8 @@ click('[data-pantry-open="apple"]');assert.equal(JSON.parse(w.localStorage.getIt
  input('#recipe-search','qwertynotrecipe');assert.equal(w.document.querySelectorAll('.library-card').length,0);input('#recipe-search','');
  click('[data-route="shopping"]');await settle();
  assert(w.document.querySelectorAll('.shopping-row').length>0);
+ assert(w.document.querySelector('.price-freshness'));
+ click('[data-action="compare-stores"]');assert.match(w.document.querySelector('#dialog-content').textContent,/Один магазин или два/);assert(w.document.querySelectorAll('.basket-comparison li').length>0);click('.close-dialog');
  assert.equal(w.document.querySelectorAll('a[href*="t.me"]').length,0,'shopping stays in the app');
  assert(w.document.querySelector('[lang="sr-Latn"]'));
  click('[data-check]');assert.equal(w.document.querySelectorAll('.shopping-row.done').length,1);

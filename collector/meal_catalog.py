@@ -13,6 +13,7 @@ import time
 from urllib.error import HTTPError, URLError
 from .fetch import Fetcher, SourceUnavailable
 from .prices import parse_prices
+from .publisher import publisher_resources
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,17 +47,37 @@ def main():
     fetcher = Fetcher(deadline=time.monotonic()+max(30, min(2400, args.budget)))
     for source in sources:
         try:
-            dataset = json.loads(fetcher.read('https://data.gov.rs/api/1/datasets/'+source['id']+'/', {'data.gov.rs'}, metadata=True))
-            last = None
-            for resource in resources(dataset, source):
-                try:
-                    body = fetcher.read(resource['url'], set(source['hosts']), max_bytes=source.get('max_bytes'))
-                    offers, stats = parse_prices(body, source)
-                    snapshot['sources'].append({'source': source, 'offers': offers, 'date': stats['date']})
-                    print(json.dumps({'source': source['alias'], 'accepted': len(offers), 'date': stats['date']}), flush=True)
-                    break
-                except Exception as exc: last = exc  # a malformed file must not stop the other stores
-            else: raise ValueError('No usable current resource') from last
+            candidates=[]; last=None
+            try:
+                dataset=json.loads(fetcher.read('https://data.gov.rs/api/1/datasets/'+source['id']+'/', {'data.gov.rs'}, metadata=True))
+                candidates=resources(dataset,source)
+            except Exception as exc:
+                last=exc
+                print(json.dumps({'source':source['alias'],'directory':failure_category(exc),'fallback':bool(source.get('publisher_urls') or source.get('publisher_page'))}),flush=True)
+            accepted=False
+            # Try directory resources first; only use reviewed publisher links if they fail.
+            for publisher in (False,True):
+                if accepted: break
+                if publisher:
+                    try: candidates=publisher_resources(fetcher,source)
+                    except Exception as exc: last=exc; continue
+                for resource in candidates:
+                    try:
+                        body=fetcher.read(resource['url'],set(source['hosts']),max_bytes=source.get('max_bytes'))
+                        if publisher and source.get('publisher_encoding'):
+                            try: body.decode('utf-8-sig')
+                            except UnicodeDecodeError: body=body.decode(source['publisher_encoding'],errors='replace').encode('utf-8')
+                        parse_source=dict(source)
+                        if publisher:
+                            for field in ('name_suffix','quotechar'):
+                                if source.get('publisher_'+field): parse_source[field]=source['publisher_'+field]
+                            if source.get('publisher_format'): parse_source['name']=source['publisher_format']
+                        offers,stats=parse_prices(body,parse_source)
+                        snapshot['sources'].append({'source':source,'offers':offers,'date':stats['date']})
+                        print(json.dumps({'source':source['alias'],'accepted':len(offers),'date':stats['date'],'publisher_fallback':publisher}),flush=True)
+                        accepted=True; break
+                    except Exception as exc: last=exc
+            if not accepted: raise ValueError('No usable current resource') from last
         except Exception as exc:
             snapshot['failures'].append({'source': source['alias'], 'reason': failure_category(exc)})
             print(json.dumps(snapshot['failures'][-1]), flush=True)

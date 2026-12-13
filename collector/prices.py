@@ -92,7 +92,9 @@ def parse_prices(body, source, *, today=None):
         dialect = csv.Sniffer().sniff(text[:32000], delimiters=';,\t')
     except csv.Error:
         raise ValueError('Unreadable CSV structure') from None
-    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
+    reader = csv.DictReader(io.StringIO(text), dialect=dialect, quotechar=source.get("quotechar",dialect.quotechar))
+    if any('\ufffd' in h for h in reader.fieldnames or [] if h):
+        raise ValueError('Invalid CSV header encoding')
     headings = {normalize(h): h for h in reader.fieldnames or [] if h}
     columns = {k: headings.get(normalize(v)) for k, v in FIELDS.items()}
     if any(not columns[k] for k in ('name', 'regular', 'date')):
@@ -105,6 +107,9 @@ def parse_prices(body, source, *, today=None):
         raise ValueError('Empty or truncated CSV')
     def get(row, key):
         return str(row.get(columns.get(key), '') or '').strip()
+    # A few publisher rows contain invalid legacy-encoding bytes. Exclude them
+    # completely; never repair an ambiguous product name, date or price.
+    rows = [r for r in rows if not any('\ufffd' in str(v) for v in r.values())]
     dated = [(r, parse_date(get(r, 'date'))) for r in rows]
     dates = [d for r, d in dated if d and d <= today and
              (not columns['kind'] or normalize(get(r, 'kind')) == 'vazeci cenovnik')]
@@ -118,6 +123,7 @@ def parse_prices(body, source, *, today=None):
         if published != latest or (columns['kind'] and normalize(get(row, 'kind')) != 'vazeci cenovnik'):
             continue
         name, regular = get(row, 'name')[:300], cents(get(row, 'regular'))
+        if source.get('name_suffix'): name=name.removesuffix(source['name_suffix']).strip()
         if not name or regular is None:
             rejected += 1; continue
         barcode, brand, fmt = get(row, 'barcode'), get(row, 'brand')[:120], get(row, 'format')[:120] or source['name']
