@@ -1,0 +1,53 @@
+name: Catalog health
+on:
+  workflow_run:
+    workflows: [Publish meal planner, Refresh store prices]
+    types: [completed]
+    branches: [main]
+  schedule:
+    # Independent of the publishing workflows: detects missed or disabled updates too.
+    - cron: '17 10,18 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: catalog-health
+  cancel-in-progress: false
+jobs:
+  monitor:
+    if: github.ref == 'refs/heads/main'
+    environment: meal-planner-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # workflow_run has access to secrets: always use trusted main, never a PR artifact/ref.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix serverless
+      - name: Inspect the published catalog
+        id: health
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Read the latest result, not the triggering event: a queued older failure
+          # must not send a stale alert after a newer successful refresh.
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/catalog.yml/runs?branch=main&status=completed&per_page=1" --jq '.workflow_runs[0].conclusion // "success"')
+          extra=()
+          if [[ "$state" != success ]]; then extra+=(--pipeline-failed); fi
+          node scripts/check-catalog.mjs --url "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/catalog.json" --report "$RUNNER_TEMP/catalog-health.json" "${extra[@]}"
+      - name: Notify the owner on failure or recovery
+        if: always()
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.SERBIA_DEALS_CLOUD_TOKEN }}
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const p=process.env.RUNNER_TEMP+"/catalog-health.json"; const report=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,"utf8")):{ok:false,fingerprint:"0".repeat(64),text:"Не удалось выполнить контроль цен. Проверьте Catalog health в GitHub Actions."}; console.log(JSON.stringify({command:"catalog-alert",report}));' | node serverless/bridge.mjs
+      - name: Mark an unhealthy catalog as a failed check
+        if: steps.health.outcome != 'success'
+        run: exit 1

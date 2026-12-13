@@ -4,8 +4,14 @@
     "alias": "metro",
     "name": "METRO Cash&Carry doo Beograd",
     "hosts": [
-      "data.gov.rs"
-    ]
+      "data.gov.rs",
+      "www.metro.rs",
+      "cdn.metro-online.com"
+    ],
+    "publisher_page": "https://www.metro.rs/",
+    "publisher_encoding": "cp1250",
+    "publisher_format": "Metro CashCarry",
+    "publisher_name_suffix": "-STAND.-VAR."
   },
   {
     "id": "68f61917f9daecc02d803b84",
@@ -14,7 +20,13 @@
     "hosts": [
       "data.gov.rs",
       "www.lidl.rs"
-    ]
+    ],
+    "publisher_urls": [
+      "https://www.lidl.rs/explore/assets/webPriceData/rs/Lidl_cenovnik_proizvoda_po_prodavnicama.csv"
+    ],
+    "publisher_encoding": "cp1250",
+    "publisher_format": "Lidl Srbija KD",
+    "publisher_quotechar": "\""
   },
   {
     "id": "68f76ce9f9a700f329626af1",

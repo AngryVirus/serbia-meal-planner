@@ -6,15 +6,13 @@ on:
       - 'miniapp/**'
       - 'collector/**'
       - '.github/workflows/pages.yml'
-  schedule:
-    # Every morning (Belgrade): fresh store prices, otherwise they expire after two days.
-    - cron: '37 6 * * *'
+      - 'scripts/**'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,8 +43,6 @@ jobs:
             catalog-verified-v1-
       - name: Choose the newest verified catalog
         run: node miniapp/catalog-verify.mjs select miniapp/data/catalog.json "$RUNNER_TEMP/live-catalog.json" "$RUNNER_TEMP/saved-catalog.json" miniapp/data/catalog.json
-      - name: Refresh store prices
-        run: python3 -m collector.meal_catalog || echo "::warning::Price refresh failed; keeping the last verified prices"
       - name: Check the catalog before it is published
         run: node miniapp/catalog-verify.mjs check miniapp/data/catalog.json
       - run: npm run build --prefix miniapp
@@ -88,6 +84,8 @@ jobs:
         run: node miniapp/catalog-verify.mjs check "$RUNNER_TEMP/verified/catalog.json"
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - name: Verify the catalog actually published on Pages
+        run: node scripts/check-catalog.mjs --url "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/catalog.json" --expected "$RUNNER_TEMP/verified/catalog.json" --publication
       # Saved only after the deploy has succeeded: this copy is what was actually published.
       - name: Save the published catalog for a later run
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

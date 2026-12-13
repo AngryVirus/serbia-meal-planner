@@ -13,7 +13,11 @@ try{
  const client=['diagnose','deploy'].includes(input.command)?pacedManagement(rawClient):rawClient;
  const walk=dir=>{for(const entry of readdirSync(dir,{withFileTypes:true})){const path=join(dir,entry.name);if(entry.isDirectory())walk(path);else if(entry.name.endsWith('.js'))sources[relative(root,path).slice(0,-3)]=readFileSync(path,'utf8');}};walk(root);
  let result;
- if(input.command==='remind'){
+ if(input.command==='catalog-alert'){
+  const job=readFileSync(new URL('./jobs/catalog-alert.js',import.meta.url),'utf8');
+  const core=readFileSync(new URL('./jobs/catalog-alert-core.js',import.meta.url),'utf8');
+  result=(await client.runFunction(token,'endpoints/catalog-alert',{'endpoints/catalog-alert':job,'lib/catalog-alert-core':core},input.report,{ownerRun:true})).result;
+ }else if(input.command==='remind'){
   // Weekly reminder job: sent as an owner run, never deployed as a public endpoint.
   const job=readFileSync(new URL('./jobs/remind.js',import.meta.url),'utf8');
   // Every module the weekly job imports must be sent with it (reminders, clean-up and their helpers).
