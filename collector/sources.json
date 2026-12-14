@@ -35,6 +35,9 @@
     "hosts": [
       "aswcene.gomex.rs",
       "data.gov.rs"
+    ],
+    "publisher_urls": [
+      "https://aswcene.gomex.rs/upload/cene_proizvoda_gomex.csv"
     ]
   },
   {
@@ -54,6 +57,9 @@
     "hosts": [
       "data.gov.rs",
       "ideacenovnici.blob.core.windows.net"
+    ],
+    "publisher_urls": [
+      "https://ideacenovnici.blob.core.windows.net/cenovnici/drzavni/cene_proizvoda_ideamarketi.csv"
     ]
   },
   {
@@ -72,6 +78,9 @@
     "hosts": [
       "data.gov.rs",
       "tsmdelhaizeserbia.delhaize.rs"
+    ],
+    "publisher_urls": [
+      "https://tsmdelhaizeserbia.delhaize.rs/PublicDoc/cene_proizvoda_Delhaize.csv"
     ]
   }
 ]
