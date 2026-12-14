@@ -3,7 +3,7 @@ import ipaddress
 import socket
 import time
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 
@@ -46,18 +46,27 @@ class Fetcher:
             raise SourceUnavailable('time_budget')
         if not metadata and host not in self.robots:
             robots_url = 'https://'+host+'/robots.txt'
-            try:
-                body = self._get(robots_url, hosts, 65536)
-                rules = RobotFileParser(); rules.parse(body.decode(errors='replace').splitlines())
-                self.robots[host] = rules
-            except HTTPError as e:
-                # RFC 9309 §2.3.1.3: unavailable robots.txt is distinct from
-                # an unreachable server. Object-storage service roots return
-                # 400 for this unsupported path; target CSV authorization still
-                # applies. Keep auth denials, 429 and server errors fail-closed.
-                if e.code not in {400,404,410}:
-                    raise SourceUnavailable('robots_unavailable') from None
-                self.robots[host] = None
+            for attempt in range(3):
+                try:
+                    body = self._get(robots_url, hosts, 65536)
+                    rules = RobotFileParser(); rules.parse(body.decode(errors='replace').splitlines())
+                    self.robots[host] = rules
+                    break
+                except HTTPError as e:
+                    # RFC 9309 §2.3.1.3: a 4xx robots response means that no
+                    # robots policy is available. This does not authorize the
+                    # CSV itself: its own HTTP errors still propagate below.
+                    if e.code in {400,403,404,410}:
+                        self.robots[host] = None
+                        break
+                    if e.code not in {408,429,500,502,503,504} or attempt == 2:
+                        raise SourceUnavailable(f'robots_http_{e.code}') from None
+                except (URLError, TimeoutError):
+                    if attempt == 2:
+                        raise SourceUnavailable('robots_network_error') from None
+                if time.monotonic()+2 >= self.deadline:
+                    raise SourceUnavailable('time_budget')
+                time.sleep(2)
         rules = self.robots.get(host)
         if rules and not rules.can_fetch('SerbiaDealsBot', url):
             raise SourceUnavailable('robots_disallowed')

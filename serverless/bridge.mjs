@@ -16,7 +16,7 @@ try{
  if(input.command==='catalog-alert'){
   const job=readFileSync(new URL('./jobs/catalog-alert.js',import.meta.url),'utf8');
   const core=readFileSync(new URL('./jobs/catalog-alert-core.js',import.meta.url),'utf8');
-  result=(await client.runFunction(token,'endpoints/catalog-alert',{'endpoints/catalog-alert':job,'lib/catalog-alert-core':core},input.report,{ownerRun:true})).result;
+  result=(await client.runFunction(token,'handlers/message',{'handlers/message':job,'lib/catalog-alert-core':core},input.report,{ownerRun:true})).result;
  }else if(input.command==='remind'){
   // Weekly reminder job: sent as an owner run, never deployed as a public endpoint.
   const job=readFileSync(new URL('./jobs/remind.js',import.meta.url),'utf8');
