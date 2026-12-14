@@ -16,6 +16,10 @@ jobs:
           node-version: '24'
       - name: Verify collector
         run: python3 -m unittest discover -s collector/tests -v
+      - name: Use the published catalog as the price comparison baseline
+        run: |
+          curl --fail --silent --show-error --location --max-time 60 --max-filesize 20000000 --output miniapp/data/catalog.json https://angryvirus.github.io/serbia-meal-planner/data/catalog.json
+          node miniapp/catalog-verify.mjs check miniapp/data/catalog.json
       - name: Check direct feeds with existing freshness and price guards
         run: python3 -m collector.meal_catalog --budget 480
       - name: Summarize accepted catalog
