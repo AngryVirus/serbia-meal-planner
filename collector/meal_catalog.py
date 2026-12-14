@@ -13,7 +13,7 @@ import time
 from urllib.error import HTTPError, URLError
 from .fetch import Fetcher, SourceUnavailable
 from .prices import parse_prices
-from .publisher import publisher_resources
+from .publisher import publisher_resources,publisher_csv
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -63,10 +63,14 @@ def main():
                     except Exception as exc: last=exc; continue
                 for resource in candidates:
                     try:
-                        body=fetcher.read(resource['url'],set(source['hosts']),max_bytes=source.get('max_bytes'))
+                        download_options={'max_bytes':source.get('max_bytes')}
+                        if publisher and source.get('publisher_adapter')=='matijevic':
+                            download_options['filename_date']=resource['date']
+                        body=fetcher.read(resource['url'],set(source['hosts']),**download_options)
                         if publisher and source.get('publisher_encoding'):
                             try: body.decode('utf-8-sig')
                             except UnicodeDecodeError: body=body.decode(source['publisher_encoding'],errors='replace').encode('utf-8')
+                        if publisher: body=publisher_csv(body,source,resource)
                         parse_source=dict(source)
                         if publisher:
                             for field in ('name_suffix','quotechar'):

@@ -89,11 +89,38 @@ npm run build --prefix miniapp
 ## Open-data directory outage (December 13)
 
 The directory began returning HTTP 403 even for dataset metadata. The collector
-now tries reviewed official publisher URLs for Lidl and METRO when directory
-resources are unavailable. METRO's daily CSV link is discovered on its official
-homepage and restricted to its reviewed CDN host; Lidl publishes a stable CSV URL.
-Both still pass the same date, product coverage and price-change checks. Known
-legacy encoding, Lidl's apostrophe-prefixed barcodes and METRO's technical name
-suffix are normalized explicitly. Rows with invalid encoding are excluded.
-No date is synthesized from a download time. Other stores currently still rely
-on the directory and are visibly unavailable during its outage.
+tries reviewed official publisher feeds when directory metadata or resources
+are unavailable. The fallback is independent of the directory's availability:
+
+| Source | Direct publisher feed |
+| --- | --- |
+| Lidl | Stable CSV on `www.lidl.rs` (already deployed) |
+| METRO | Daily CSV link discovered on `www.metro.rs`, restricted to `cdn.metro-online.com` |
+| Gomex | `https://aswcene.gomex.rs/upload/cene_proizvoda_gomex.csv` |
+| IDEA / Roda / Mercator | `https://ideacenovnici.blob.core.windows.net/cenovnici/drzavni/cene_proizvoda_ideamarketi.csv` |
+| Delhaize / Maxi | `https://tsmdelhaizeserbia.delhaize.rs/PublicDoc/cene_proizvoda_Delhaize.csv` |
+| Matijević | Dated store-table CSV links on `https://matijevic.rs/cenovnici/` |
+| Aman | No verified independent official feed yet; directory still required |
+
+The Gomex, IDEA and Maxi URLs use hosts already reviewed for the directory's
+resources. Their standard CSVs retain the original format names and dates.
+The IDEA publisher's public integration documentation explicitly specifies its
+stable filename: https://github.com/INTERPROACTIVE/idea-dokumentacija/blob/f5d32d24ec3f8925ea035ed0d4e0cf6f14a04c0b/azure-drzavni-upute/index.html.
+Gomex and Maxi addresses were cross-checked against public importer references
+and downloaded from the actual publishers, not from third-party price copies.
+
+Matijević's public CSV omits the list date. Its adapter requires the official
+page to explicitly confirm identical prices in all stores, an unambiguous list
+date, and matching dates beside each store's download. The HTTP download filename
+must contain that same date, preventing a stale cached file from inheriting a
+new page date. Only then is that date attached to the CSV. Monthly snapshots are
+excluded and the publisher's promotion columns are mapped explicitly. A changed
+schema, inconsistent dates or removed chain-wide statement fails closed.
+
+All feeds still pass the same freshness, product coverage and price-change
+checks. Known legacy encoding, Lidl's apostrophe-prefixed barcodes and METRO's
+technical name suffix are normalized explicitly. Rows with invalid encoding
+are excluded. No date is synthesized from a download time. A configured fallback
+is not proof of recovery: verify the real GitHub collector and the published
+catalog's dates and counts. In particular, METRO can still return HTTP 403 even
+though its discovery page is accessible from a different network.

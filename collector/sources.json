@@ -35,6 +35,9 @@
     "hosts": [
       "aswcene.gomex.rs",
       "data.gov.rs"
+    ],
+    "publisher_urls": [
+      "https://aswcene.gomex.rs/upload/cene_proizvoda_gomex.csv"
     ]
   },
   {
@@ -43,8 +46,13 @@
     "name": "Industrija mesa Matijević",
     "hosts": [
       "data.gov.rs",
-      "lpfr.blob.core.windows.net"
-    ]
+      "lpfr.blob.core.windows.net",
+      "matijevic.rs"
+    ],
+    "publisher_page": "https://matijevic.rs/cenovnici/",
+    "publisher_adapter": "matijevic",
+    "publisher_format": "INDUSTRIJA MESA MATIJEVIC D.O.O. NOVI SAD",
+    "publisher_quotechar": "\""
   },
   {
     "id": "68f61c62dc53a8c8410427f1",
@@ -54,6 +62,9 @@
     "hosts": [
       "data.gov.rs",
       "ideacenovnici.blob.core.windows.net"
+    ],
+    "publisher_urls": [
+      "https://ideacenovnici.blob.core.windows.net/cenovnici/drzavni/cene_proizvoda_ideamarketi.csv"
     ]
   },
   {
@@ -72,6 +83,9 @@
     "hosts": [
       "data.gov.rs",
       "tsmdelhaizeserbia.delhaize.rs"
+    ],
+    "publisher_urls": [
+      "https://tsmdelhaizeserbia.delhaize.rs/PublicDoc/cene_proizvoda_Delhaize.csv"
     ]
   }
 ]

@@ -1,5 +1,6 @@
 """Bounded HTTPS downloads restricted to reviewed publisher hosts."""
 import ipaddress
+import re
 import socket
 import time
 from urllib.request import Request, build_opener, HTTPRedirectHandler
@@ -39,7 +40,7 @@ class Fetcher:
         self.deadline = deadline or time.monotonic()+1200
         self.robots = {}; self.last = {}
 
-    def read(self, url, hosts, *, metadata=False, max_bytes=None):
+    def read(self, url, hosts, *, metadata=False, max_bytes=None, filename_date=None):
         safe_url(url, hosts)
         host = urlsplit(url).netloc
         if time.monotonic() >= self.deadline:
@@ -70,9 +71,9 @@ class Fetcher:
         rules = self.robots.get(host)
         if rules and not rules.can_fetch('SerbiaDealsBot', url):
             raise SourceUnavailable('robots_disallowed')
-        return self._get(url, hosts, max_bytes or self.max_bytes)
+        return self._get(url, hosts, max_bytes or self.max_bytes, filename_date=filename_date)
 
-    def _get(self, url, hosts, limit):
+    def _get(self, url, hosts, limit, *, filename_date=None):
         host = urlsplit(url).netloc
         delay = max(0, self.last.get(host, 0)+1.5-time.monotonic())
         if time.monotonic()+delay >= self.deadline:
@@ -81,6 +82,13 @@ class Fetcher:
         self.last[host] = time.monotonic()
         request = Request(url, headers={'User-Agent': 'SerbiaDealsBot/1.0 (official open price lists)', 'Accept-Encoding': 'identity'})
         with build_opener(Redirects(hosts)).open(request, timeout=min(25, max(1, self.deadline-time.monotonic()))) as response:
+            if filename_date is not None:
+                # A dated page and its mutable CSV link can be cached separately.
+                # The publisher's download filename must confirm the same date.
+                disposition=response.headers.get('Content-Disposition','')
+                filename=re.search(r'filename="([^"\r\n]+)"',disposition)
+                if not filename or not filename[1].endswith('_'+filename_date.replace('-','')+'.csv'):
+                    raise SourceUnavailable('publisher_file_date_mismatch')
             declared = response.headers.get('Content-Length')
             if declared and int(declared) > limit:
                 raise SourceUnavailable('size_budget')
