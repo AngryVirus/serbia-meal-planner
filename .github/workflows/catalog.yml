@@ -5,6 +5,7 @@ permissions:
   contents: read
 jobs:
   probe:
+    environment: meal-planner-production
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -26,3 +27,14 @@ jobs:
           print('curl headers:', '\n'.join(l for l in Path('/tmp/price-headers').read_text().splitlines() if l.lower().startswith(('http/','server:','content-type:','retry-after:','cf-'))))
           print('curl body:',Path('/tmp/price-body').read_text(errors='replace')[:300])
           PY
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix serverless
+      - name: Check source access from existing bot hosting without deployment
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.SERBIA_DEALS_CLOUD_TOKEN }}
+        run: node serverless/probe-source-access.mjs
