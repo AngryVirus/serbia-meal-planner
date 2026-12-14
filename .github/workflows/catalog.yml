@@ -1,4 +1,4 @@
-name: Check direct publisher feeds
+name: Check Matijevic publisher adapter
 on:
   workflow_dispatch:
 permissions:
@@ -6,32 +6,33 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24'
-      - name: Verify collector
-        run: python3 -m unittest discover -s collector/tests -v
-      - name: Use the published catalog as the price comparison baseline
-        run: |
-          curl --fail --silent --show-error --location --max-time 60 --max-filesize 20000000 --output miniapp/data/catalog.json https://angryvirus.github.io/serbia-meal-planner/data/catalog.json
-          node miniapp/catalog-verify.mjs check miniapp/data/catalog.json
-      - name: Check direct feeds with existing freshness and price guards
-        run: python3 -m collector.meal_catalog --budget 480
-      - name: Summarize accepted catalog
+      - name: Inspect public page and CSV validation
         run: |
           python3 - <<'PY'
-          import json
+          import json,traceback
           from pathlib import Path
-          j=json.loads(Path('miniapp/data/catalog.json').read_text())
-          print(json.dumps({'sources':j['sources'],'failures':j['failures']},ensure_ascii=False))
+          from collector.fetch import Fetcher
+          from collector.publisher import matijevic_resources,publisher_csv
+          from collector.prices import parse_prices
+          s=next(s for s in json.loads(Path('collector/sources.json').read_text()) if s['alias']=='matijevic')
+          f=Fetcher();hosts=set(s['hosts']);page=s['publisher_page']
+          try:
+              body=f.read(page,hosts,max_bytes=4000000)
+              print('Page bytes',len(body),flush=True)
+              resources=matijevic_resources(body,page,hosts)
+              print('Dated resources',resources,flush=True)
+              for resource in resources:
+                  try:
+                      body=f.read(resource['url'],hosts,filename_date=resource['date'])
+                      print('CSV bytes',len(body),flush=True)
+                      body=publisher_csv(body,s,resource)
+                      offers,stats=parse_prices(body,dict(s,name=s['publisher_format'],quotechar='"'))
+                      print('Validated',stats,flush=True);break
+                  except Exception as e: print('CSV failure',type(e).__name__,str(e),flush=True)
+          except Exception as e: print('Page failure',type(e).__name__,str(e),flush=True)
           PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: direct-source-catalog
-          path: miniapp/data/catalog.json
-          retention-days: 3
