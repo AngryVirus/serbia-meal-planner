@@ -46,8 +46,13 @@
     "name": "Industrija mesa Matijević",
     "hosts": [
       "data.gov.rs",
-      "lpfr.blob.core.windows.net"
-    ]
+      "lpfr.blob.core.windows.net",
+      "matijevic.rs"
+    ],
+    "publisher_page": "https://matijevic.rs/cenovnici/",
+    "publisher_adapter": "matijevic",
+    "publisher_format": "INDUSTRIJA MESA MATIJEVIC D.O.O. NOVI SAD",
+    "publisher_quotechar": "\""
   },
   {
     "id": "68f61c62dc53a8c8410427f1",
