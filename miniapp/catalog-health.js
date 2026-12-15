@@ -11,7 +11,8 @@ export function sourceHealth(catalog,today=day()){
   const usable=rows.filter(o=>currentPrice(o,today)!==null).length;
   const age=source?(Date.parse(today)-Date.parse(source.date))/86400000:NaN;
   const freshness=!source||!rows.length||!Number.isFinite(age)||age<0?'unavailable':age>2||!usable?'stale':'fresh';
-  return {...store,date:source?.date||null,url:source?.url||null,failed,usable,freshness};
+  const indicator=freshness==='fresh'?(age===0?'fresh':'recent'):'unavailable';
+  return {...store,indicator,date:source?.date||null,url:source?.url||null,failed,usable,freshness};
  });
 }
 

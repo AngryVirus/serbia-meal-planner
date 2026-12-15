@@ -1,4 +1,7 @@
 export default {
+  "Свежий прайс": {"sr": "Svež cenovnik", "en": "Fresh price list"},
+  "Прайс не старше двух дней": {"sr": "Cenovnik nije stariji od dva dana", "en": "Price list up to two days old"},
+  "Прайс временно недоступен": {"sr": "Cenovnik je privremeno nedostupan", "en": "Price list temporarily unavailable"},
   "Свежесть цен по магазинам": {
     "sr": "Svežina cena po prodavnicama",
     "en": "Price freshness by store"

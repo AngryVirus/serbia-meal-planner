@@ -3,7 +3,7 @@ import {tr,count} from './i18n.js';
 export const stores=[
  {id:'lidl',name:'Lidl',local:tr('Лидл'),feed:true},
  {id:'maxi',name:'Maxi',local:tr('Макси'),feed:true},
- {id:'idea',name:'IDEA',local:tr('Идеа · Рода · Меркатор'),feed:true},
+ {id:'idea',name:'IDEA',local:tr('Идеа'),feed:true},
  {id:'aman',name:'Aman',local:tr('Аман'),feed:true},
  {id:'metro',name:'METRO',local:tr('Метро'),feed:true},
  {id:'matijevic',name:'Matijević',local:tr('Матиевич'),feed:true},

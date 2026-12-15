@@ -76,7 +76,7 @@ export default {
 [`Нарежьте огурец, залейте посоленным йогуртом.`]: {sr:`Isecite krastavac, prelijte posoljenim jogurtom.`, en:`Slice the cucumber and pour salted yogurt over it.`},
 [`Лидл`]: {sr:`Lidl`, en:`Lidl`},
 [`Макси`]: {sr:`Maxi`, en:`Maxi`},
-[`Идеа · Рода · Меркатор`]: {sr:`Idea · Roda · Merkator`, en:`Idea · Roda · Merkator`},
+[`Идеа`]: {sr:`Idea`, en:`Idea`},
 [`Аман`]: {sr:`Aman`, en:`Aman`},
 [`Метро`]: {sr:`Metro`, en:`Metro`},
 [`Матиевич`]: {sr:`Matijević`, en:`Matijevic`},
