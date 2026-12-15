@@ -87,6 +87,10 @@ body[data-route=setup] #main{padding-bottom:var(--quiz-bottom)}body[data-route=r
 .quiz-store .option-check{width:18px;height:18px;top:7px;right:7px}
 .quiz-store .option-check svg{width:12px;height:12px}
 .quiz-store .store-wordmark{margin-top:0!important;font-size:clamp(.95rem,4.2vw,1.0625rem)}
+.quiz-store .store-indicator{position:absolute;top:11px;left:11px;width:10px;height:10px;border-radius:50%;border:1px solid #0002;box-shadow:0 0 0 2px #ffffffb3}
+.store-indicator.fresh{background:#23834b}
+.store-indicator.recent{background:#e7b416}
+.store-indicator.unavailable{background:#c7463c}
 /* Diet emoji */
 .option-emoji{font-size:1.75rem;line-height:1;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:var(--soft-blue);flex-shrink:0}
 /* Allergy and dislike chips */
