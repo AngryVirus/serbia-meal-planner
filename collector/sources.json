@@ -74,6 +74,9 @@
     "hosts": [
       "data.gov.rs",
       "lpfr.blob.core.windows.net"
+    ],
+    "publisher_urls": [
+      "https://lpfr.blob.core.windows.net/cene/cene_proizvoda_AMAN%20DOO.csv"
     ]
   },
   {

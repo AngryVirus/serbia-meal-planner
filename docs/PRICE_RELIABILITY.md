@@ -100,7 +100,7 @@ are unavailable. The fallback is independent of the directory's availability:
 | IDEA / Roda / Mercator | `https://ideacenovnici.blob.core.windows.net/cenovnici/drzavni/cene_proizvoda_ideamarketi.csv` |
 | Delhaize / Maxi | `https://tsmdelhaizeserbia.delhaize.rs/PublicDoc/cene_proizvoda_Delhaize.csv` |
 | Matijević | Dated store-table CSV links on `https://matijevic.rs/cenovnici/` |
-| Aman | No verified independent official feed yet; directory still required |
+| Aman | Stable CSV on `lpfr.blob.core.windows.net` from the Aman dataset |
 
 The Gomex, IDEA and Maxi URLs use hosts already reviewed for the directory's
 resources. Their standard CSVs retain the original format names and dates.
