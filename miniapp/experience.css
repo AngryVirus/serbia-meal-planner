@@ -88,6 +88,9 @@ body[data-route=setup] #main{padding-bottom:var(--quiz-bottom)}body[data-route=r
 .quiz-store .option-check svg{width:12px;height:12px}
 .quiz-store .store-wordmark{margin-top:0!important;font-size:clamp(.95rem,4.2vw,1.0625rem)}
 .quiz-store .store-indicator{position:absolute;top:10px;left:10px;width:14px;height:14px;border:2px solid #fff;border-radius:50%;background:var(--status-color);animation:store-status-pulse 2.6s ease-in-out infinite}
+ .price-legend{list-style:none;padding:0;margin:-8px auto 18px;width:fit-content;font-size:.8125rem;line-height:1.55}
+.price-legend li{display:flex;align-items:center;gap:9px}
+.price-legend .store-indicator{width:10px;height:10px;border-radius:50%;background:var(--status-color);flex:none}
 .store-indicator.fresh{--status-color:#4ac76a}
 .store-indicator.recent{--status-color:#efb535}
 .store-indicator.unavailable{--status-color:#e96761}

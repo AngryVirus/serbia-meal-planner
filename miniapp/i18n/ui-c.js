@@ -1,5 +1,9 @@
 // Interface strings, part C (Russian source text -> Serbian Latin / English). Placeholders {pN} are kept.
 export default {
+'Цены за сегодня':{sr:'Današnje cene',en:'Today’s prices'},
+'Цены за вчера или позавчера':{sr:'Cene od juče ili prekjuče',en:'Prices from 1–2 days ago'},
+'Цены временно недоступны':{sr:'Cene trenutno nisu dostupne',en:'Prices temporarily unavailable'},
+'Цены за {p0}':{sr:'Cene za {p0}',en:'Prices on {p0}' },
 [`🛒 Список покупок на неделю\n`]: {sr:`🛒 Lista kupovine za nedelju\n`, en:`🛒 Shopping list for the week\n`},
 [`\n\nИтого ≈ {p0}`]: {sr:`\n\nUkupno ≈ {p0}`, en:`\n\nTotal ≈ {p0}`},
 [`Список пуст`]: {sr:`Lista je prazna`, en:`The list is empty`},
