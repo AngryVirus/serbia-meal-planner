@@ -1,5 +1,8 @@
 name: Refresh store prices
 on:
+  push:
+    branches: [main]
+    paths: ['windows/prices.json']
   schedule:
     # Morning update plus an afternoon retry for temporarily unavailable feeds.
     - cron: '37 6,12 * * *'
@@ -48,9 +51,13 @@ jobs:
           node released-app/miniapp/catalog-verify.mjs check "$RUNNER_TEMP/live-catalog.json"
           cp "$RUNNER_TEMP/live-catalog.json" released-app/miniapp/data/catalog.json
       - name: Refresh prices without changing application code
+        if: github.event_name != 'push'
         id: collect
         working-directory: released-app
         run: python3 -m collector.meal_catalog
+      - name: Merge verified prices from Windows
+        if: github.event_name == 'push'
+        run: node scripts/import-local.mjs windows/prices.json released-app/miniapp/data/catalog.json
       - name: Check catalog before publication
         run: node released-app/miniapp/catalog-verify.mjs check released-app/miniapp/data/catalog.json
       - name: Build the last released application with fresh prices
