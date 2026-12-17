@@ -145,3 +145,16 @@ test('a failed collection (no store downloaded) keeps the last verified prices w
   assert.deepEqual(kept.offers, day1.offers, 'the prices are the same as yesterday');
   assert.ok(kept.offers.every(o => o.date === '2026-12-04'), 'and they still say when they were collected');
 });
+
+test('targeted recovery preserves untouched stores and rejects a later download of older prices',()=>{
+  const before=fresh();
+  const retry={...snap('2026-12-05',{onlyLidl:true}),skipped:['gomex']};
+  const after=publishedCatalog(retry,before);
+  assert.deepEqual(after.offers.filter(o=>o.source==='gomex'),before.offers.filter(o=>o.source==='gomex'));
+  assert.equal(after.sources.find(s=>s.alias==='lidl').date,'2026-12-05');
+  assert.deepEqual(after.failures,[]);
+  const stale=publishedCatalog(snap('2026-12-04'),after);
+  assert.deepEqual(stale.offers.filter(o=>o.source==='lidl'),after.offers.filter(o=>o.source==='lidl'));
+  assert.equal(stale.sources.find(s=>s.alias==='lidl').date,'2026-12-05');
+  assert.equal(stale.failures[0].source,'lidl');
+});

@@ -4,9 +4,15 @@ on:
     branches: [main]
     paths: ['windows/prices.json']
   schedule:
-    # Morning update plus an afternoon retry for temporarily unavailable feeds.
+    # Two full collections. Other slots only retry missing or failed stores.
     - cron: '37 6,12 * * *'
+    - cron: '37 8,10,14,16,18,20 * * *'
   workflow_dispatch:
+    inputs:
+      retry_missing:
+        description: Only retry missing, failed or outdated stores
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -19,6 +25,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -47,26 +55,44 @@ jobs:
           node --test miniapp/tests/catalog-guard.test.mjs miniapp/tests/catalog-store.test.mjs
       - name: Read the currently published catalog
         run: |
-          curl --fail --silent --show-error --location --max-time 60 --max-filesize 20000000 --output "$RUNNER_TEMP/live-catalog.json" "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/catalog.json"
+          curl --retry 2 --retry-delay 3 --fail --silent --show-error --location --max-time 60 --max-filesize 20000000 --output "$RUNNER_TEMP/live-catalog.json" "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/catalog.json"
           node released-app/miniapp/catalog-verify.mjs check "$RUNNER_TEMP/live-catalog.json"
           cp "$RUNNER_TEMP/live-catalog.json" released-app/miniapp/data/catalog.json
       - name: Refresh prices without changing application code
         if: github.event_name != 'push'
         id: collect
         working-directory: released-app
-        run: python3 -m collector.meal_catalog
+        env:
+          TARGETED: ${{ inputs.retry_missing || github.event.schedule == '37 8,10,14,16,18,20 * * *' }}
+        run: |
+          if [[ "$TARGETED" == "true" ]]; then
+            python3 -m collector.meal_catalog --retry-missing
+          else
+            python3 -m collector.meal_catalog
+          fi
       - name: Merge verified prices from Windows
         if: github.event_name == 'push'
         run: node scripts/import-local.mjs windows/prices.json released-app/miniapp/data/catalog.json
+      - name: Skip deployment when the catalog is unchanged
+        id: compare
+        run: |
+          if ! cmp -s "$RUNNER_TEMP/live-catalog.json" released-app/miniapp/data/catalog.json; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Check catalog before publication
+        if: steps.compare.outputs.changed == 'true'
         run: node released-app/miniapp/catalog-verify.mjs check released-app/miniapp/data/catalog.json
       - name: Build the last released application with fresh prices
+        if: steps.compare.outputs.changed == 'true'
         run: npm run build --prefix released-app/miniapp
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
+        if: steps.compare.outputs.changed == 'true'
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        if: steps.compare.outputs.changed == 'true'
         with:
           path: released-app/miniapp/dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: steps.compare.outputs.changed == 'true'
         with:
           name: verified-catalog
           path: released-app/miniapp/data/catalog.json
@@ -74,6 +100,7 @@ jobs:
           if-no-files-found: error
   deploy:
     needs: refresh
+    if: needs.refresh.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

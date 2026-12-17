@@ -131,12 +131,17 @@ export function publishedCatalog(snapshot,previous){
  const offers=[],sources=[],held=[];
  for(const s of snapshot.sources){
   const alias=s.source.alias,mine=rows.filter(r=>r.source===alias);
+  const old=priorSources.find(p=>p.alias===alias);
+  if(old && old.date>s.date){
+   held.push({source:alias,reason:'older than published price list'});
+   continue;
+  }
   const check=plausibleSource(mine,priorOffers.filter(o=>o.source===alias));
   if(!check.ok){held.push({source:alias,reason:check.reason});continue;}
   offers.push(...mine);
   sources.push({alias,name:s.source.name,date:s.date,count:mine.length,url:`https://data.gov.rs/sr/datasets/${s.source.id}/`});
  }
- const keep=new Set([...held.map(h=>h.source),...(snapshot.failures||[]).map(f=>f.source)]);
+ const keep=new Set([...(snapshot.skipped||[]),...held.map(h=>h.source),...(snapshot.failures||[]).map(f=>f.source)]);
  offers.push(...priorOffers.filter(o=>keep.has(o.source)));
  sources.push(...priorSources.filter(s=>keep.has(s.alias)));
  const failures=[...(snapshot.failures||[]),...held.map(h=>({source:h.source,reason:'implausible: '+h.reason}))];

@@ -4,6 +4,7 @@ Read-only: no Telegram, no user data, no secrets. If every source fails, the
 committed snapshot stays and the app hides prices older than two days.
 """
 import argparse
+from zoneinfo import ZoneInfo
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -37,13 +38,31 @@ def resources(dataset, source):
     return found[:2]
 
 
+def current_stores(catalog, today):
+    failed = {f['source'] for f in catalog.get('failures', [])}
+    return {s['alias'] for s in catalog['sources']
+            if s['date'] == today and s['count'] > 0 and s['alias'] not in failed}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--budget', type=int, default=900)
     parser.add_argument('--output', default=str(ROOT/'miniapp/data/catalog.json'))
+    parser.add_argument('--retry-missing', action='store_true',
+                        help='Only retry stores missing a successful price list for today')
     args = parser.parse_args()
     sources = json.loads((ROOT/'collector/sources.json').read_text())
     snapshot = {'fetchedAt': datetime.now(timezone.utc).isoformat(), 'sources': [], 'failures': []}
+    today = datetime.now(ZoneInfo('Europe/Belgrade')).date().isoformat()
+    if args.retry_missing:
+        previous = json.loads(Path(args.output).read_text(encoding='utf-8'))
+        skip = current_stores(previous, today)
+        snapshot['skipped'] = sorted(skip)
+        sources = [s for s in sources if s['alias'] not in skip]
+        if not sources:
+            print('All stores already current; no publication needed.')
+            return
+        print('Retrying:', ', '.join(s['alias'] for s in sources), flush=True)
     fetcher = Fetcher(deadline=time.monotonic()+max(30, min(2400, args.budget)))
     for source in sources:
         try:
@@ -77,6 +96,8 @@ def main():
                                 if source.get('publisher_'+field): parse_source[field]=source['publisher_'+field]
                             if source.get('publisher_format'): parse_source['name']=source['publisher_format']
                         offers,stats=parse_prices(body,parse_source)
+                        if args.retry_missing and stats['date'] < today:
+                            raise SourceUnavailable('not_updated_today')
                         snapshot['sources'].append({'source':source,'offers':offers,'date':stats['date']})
                         print(json.dumps({'source':source['alias'],'accepted':len(offers),'date':stats['date'],'publisher_fallback':publisher}),flush=True)
                         accepted=True; break
