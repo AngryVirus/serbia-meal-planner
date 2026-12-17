@@ -87,6 +87,9 @@ body[data-route=setup] #main{padding-bottom:var(--quiz-bottom)}body[data-route=r
 .quiz-store .option-check{width:18px;height:18px;top:7px;right:7px}
 .quiz-store .option-check svg{width:12px;height:12px}
 .quiz-store .store-wordmark{margin-top:0!important;font-size:clamp(.95rem,4.2vw,1.0625rem)}
+.quiz-store .store-logo{width:100%;max-width:86px;height:38px;object-fit:contain}
+.quiz-store[data-value="aroma"] .store-logo{background:#283f49;border-radius:7px;padding:3px}
+.quiz-store[data-value="metro"] .store-logo{background:#003b7c;border-radius:7px;padding:5px}
 .quiz-store .store-indicator{position:absolute;top:10px;left:10px;width:14px;height:14px;border:2px solid #fff;border-radius:50%;background:var(--status-color);animation:store-status-pulse 2.6s ease-in-out infinite}
  .price-legend{list-style:none;padding:0;margin:-8px auto 18px;width:fit-content;font-size:.8125rem;line-height:1.55}
 .price-legend li{display:flex;align-items:center;gap:9px}

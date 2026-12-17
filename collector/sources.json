@@ -1,5 +1,11 @@
 [
   {
+    "id": "68f64811016706e99b09ebaa",
+    "alias": "aroma",
+    "name": "Aroma / City",
+    "hosts": ["data.gov.rs"]
+  },
+  {
     "id": "6a96d3a0338fe94f9cc9a03f",
     "alias": "metro",
     "name": "METRO Cash&Carry doo Beograd",

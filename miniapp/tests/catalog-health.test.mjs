@@ -5,7 +5,7 @@ import {sourceHealth,catalogHealth} from '../catalog-health.js';
 import {stores} from '../stores.js';
 const now=Date.parse('2026-12-10T12:00:00Z');
 const catalog=()=>({fetchedAt:'2026-12-10T07:00:00Z',failures:[],sources:stores.map(s=>({alias:s.id,date:'2026-12-10'})),offers:stores.map(s=>({source:s.id,date:'2026-12-10',regular:1000}))});
-test('all seven feeds must be current, including a missing feed',()=>{
+test('all configured feeds must be current, including a missing feed',()=>{
  assert.equal(catalogHealth(catalog(),now).ok,true);
  const c=catalog();c.sources.pop();c.offers.pop();assert(catalogHealth(c,now).problems.includes('gomex:unavailable'));
 });

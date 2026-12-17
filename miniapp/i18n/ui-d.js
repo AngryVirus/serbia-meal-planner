@@ -80,6 +80,7 @@ export default {
 [`Аман`]: {sr:`Aman`, en:`Aman`},
 [`Метро`]: {sr:`Metro`, en:`Metro`},
 [`Матиевич`]: {sr:`Matijević`, en:`Matijevic`},
+[`Арома / Сити`]: {sr:`Aroma / City`, en:`Aroma / City`},
 [`Гомекс`]: {sr:`Gomex`, en:`Gomex`},
 [`Мука`]: {sr:`Brašno`, en:`Flour`},
 [`Гречка`]: {sr:`Heljda`, en:`Buckwheat`},

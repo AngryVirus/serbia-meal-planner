@@ -7,6 +7,7 @@ export const stores=[
  {id:'aman',name:'Aman',local:tr('Аман'),feed:true},
  {id:'metro',name:'METRO',local:tr('Метро'),feed:true},
  {id:'matijevic',name:'Matijević',local:tr('Матиевич'),feed:true},
+ {id:'aroma',name:'Aroma / City',local:tr('Арома / Сити'),feed:true},
  {id:'gomex',name:'Gomex',local:tr('Гомекс'),feed:true}
 ];
 export const storeNames=Object.fromEntries(stores.map(s=>[s.id,s.name]));
