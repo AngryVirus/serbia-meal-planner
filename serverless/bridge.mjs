@@ -4,6 +4,7 @@ import {relative,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {compareModuleSources} from './deployment-state.mjs';
 import {pacedManagement} from './management-pacing.mjs';
+import {collectJobModules} from './job-modules.mjs';
 for(const key of ['TGCLOUD_DEBUG','TG_CLOUD_API_URL','TGCLOUD_BETA'])delete process.env[key];
 const rawClient=await import('./node_modules/@tgcloud/cli/src/api/endpoints.js');
 const token=process.env.TGCLOUD_TOKEN;
@@ -20,8 +21,8 @@ try{
  }else if(input.command==='remind'){
   // Weekly reminder job: sent as an owner run, never deployed as a public endpoint.
   const job=readFileSync(new URL('./jobs/remind.js',import.meta.url),'utf8');
-  // Every module the weekly job imports must be sent with it (reminders, clean-up and their helpers).
-  const selected={'lib/links':sources['lib/links'],'lib/reminders':sources['lib/reminders'],'lib/retention':sources['lib/retention'],'lib/broadcast':sources['lib/broadcast'],'lib/config':sources['lib/config'],'lib/guards':sources['lib/guards'],'lib/columns':sources['lib/columns'],'endpoints/remind':job};
+  // Every module the weekly job imports, directly or not, is sent with it (found by following its imports).
+  const selected=collectJobModules('endpoints/remind',job,sources);
   result=(await client.runFunction(token,'endpoints/remind',selected,{},{ownerRun:true})).result;
  }else if(input.command==='diagnose'){
   const routing=await client.getWebhook(token),remote=await client.getFiles(token);
