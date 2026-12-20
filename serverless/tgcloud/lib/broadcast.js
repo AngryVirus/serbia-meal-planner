@@ -217,9 +217,9 @@ function progressText(post, left) {
 // Sends the next batch. A lock stops two taps from sending the same batch twice.
 export async function sendBatch({ db, api, postId, ownerId, now = Date.now(), batch = BATCH, gap = 40, timeoutMs = SEND_TIMEOUT_MS, budgetMs = SEND_BUDGET_MS }) {
   const started = Date.now();
-  // A failed clean-up is simply retried on the next batch; it must not stop the send.
-  await pruneOldClicks(db, now).catch(() => {});
-  await prunePayments(db, now).catch(() => {});
+  // Only makes sure the tables exist. Nothing stored is deleted here: link presses and returned
+  // payments are kept. A failure here must not stop the send.
+  await ensureBroadcastTables(db).catch(() => {});
   const token = now * 1000 + Math.floor(Math.random() * 1000);
   await db.run('UPDATE mp_posts SET lock=:t WHERE id=:id AND state=\'sending\' AND lock<:stale', { ':t': token, ':id': postId, ':stale': (now - 120000) * 1000 });
   let post = await getPost(db, postId);
@@ -423,8 +423,6 @@ export async function openPostLink({ db, api, cb, uid, ownerId, now = Date.now()
 // Results of the last posts for the owner: delivered, link presses, ads turned off.
 export async function postsReport(db, now = Date.now()) {
   await ensureBroadcastTables(db);
-  await pruneOldClicks(db, now).catch(() => {});
-  await prunePayments(db, now).catch(() => {});
   const posts = await db.all("SELECT p.*,(SELECT COUNT(*) FROM mp_clicks c WHERE c.post=p.id) + p.clicks_kept AS clicks,(SELECT COUNT(*) FROM mp_optouts o WHERE o.post=p.id) AS optouts FROM mp_posts p WHERE p.state IN ('sending','done') ORDER BY p.id DESC LIMIT 10", {});
   if (!posts.length) return '📬 Рассылок пока не было.\n\n/post — объявление, /ad — реклама.';
   const date = t => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Belgrade' });
