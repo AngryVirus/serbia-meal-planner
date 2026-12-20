@@ -15,6 +15,8 @@ export const SHOP_ITEMS = [
   ['mince', 'Мясной фарш', 'g'], ['pork', 'Свинина', 'g'], ['beef', 'Говядина', 'g'], ['cevapi', 'Чевапчичи', 'g'],
   ['pljeskavica', 'Плескавица', 'g'], ['grillSausage', 'Колбаски для гриля', 'g'], ['bacon', 'Копчёная грудинка', 'g'],
   ['fish', 'Рыбное филе', 'g'], ['tuna', 'Тунец консервированный', 'g'], ['sauerkraut', 'Квашеная капуста', 'g'],
+  ['pear', 'Груши', 'g'], ['orange', 'Апельсины', 'g'], ['mandarin', 'Мандарины', 'g'],
+  ['kiwi', 'Киви', 'g'], ['grapes', 'Виноград', 'g'], ['eggplant', 'Баклажаны', 'g'],
 ];
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 export const SHOP_CODE = /^[LN](?:[A-Za-z0-9_-]{2}){1,31}$/;
