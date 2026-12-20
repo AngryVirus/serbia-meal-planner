@@ -638,9 +638,13 @@ export async function refundNoAds({ db, api, cb, ownerId, now = Date.now() }) {
     await api.refundStarPayment({ user_id: pay.uid, telegram_payment_charge_id: pay.charge });
   } catch (error) {
     if (isTelegramRefusal(error)) {
-      // Telegram said no: nothing was returned. The state goes back, so the owner can try again later.
-      try { await setRefundState(db, ref_id, claimed, 'none'); } catch {}
-      await answer(`Telegram отклонил возврат: ${error.description}. Звёзды не возвращены.`);
+      // Telegram refused this request. An earlier request with no answer may still have returned the
+      // Stars, so after one the record stays 'unknown' instead of going back to 'none' (nothing returned).
+      const back = state === 'none' ? 'none' : 'unknown';
+      try { await setRefundState(db, ref_id, claimed, back); } catch {}
+      await answer(back === 'none'
+        ? `Telegram отклонил возврат: ${error.description}. Звёзды не возвращены.`
+        : `Telegram отклонил повторный возврат: ${error.description}. Звёзды могли вернуться раньше: проверьте в Telegram Stars.`);
     } else {
       // No answer: the Stars may or may not have been returned. Nothing is assumed; a retry is safe.
       try { await setRefundState(db, ref_id, claimed, 'unknown'); } catch {}

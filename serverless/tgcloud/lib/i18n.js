@@ -240,6 +240,8 @@ export const SHOP_NAMES = {
   cevapi: { sr: 'Ćevapi', en: 'Ćevapi' }, pljeskavica: { sr: 'Pljeskavica', en: 'Pljeskavica' }, grillSausage: { sr: 'Kobasice za roštilj', en: 'Grill sausages' },
   bacon: { sr: 'Dimljena slanina', en: 'Smoked bacon' }, fish: { sr: 'Riblji file', en: 'Fish fillet' },
   tuna: { sr: 'Tunjevina iz konzerve', en: 'Canned tuna' }, sauerkraut: { sr: 'Kiseli kupus', en: 'Sauerkraut' },
+  pear: { sr: 'Kruške', en: 'Pears' }, orange: { sr: 'Pomorandže', en: 'Oranges' }, mandarin: { sr: 'Mandarine', en: 'Mandarins' },
+  kiwi: { sr: 'Kivi', en: 'Kiwi' }, grapes: { sr: 'Grožđe', en: 'Grapes' }, eggplant: { sr: 'Patlidžani', en: 'Eggplants' },
 };
 
 // Amount in the shopping list, in the given language. value: pieces, or grams / millilitres (0 = a little).

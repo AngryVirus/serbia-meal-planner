@@ -20,13 +20,24 @@ def normalize(value):
     return ' '.join(re.findall(r'[\w]+', value.replace('_', ' ')))
 
 
+# Same limit as LIMITS.regular in miniapp/catalog-verify.mjs (500,000 RSD in cents). A price above
+# it is dropped for its own row: the validator would refuse the whole store's publish.
+MAX_CENTS = 50_000_000
+
+
+def clean_text(value, limit):
+    # The validator refuses control characters and counts length in UTF-16 units, as JavaScript does.
+    value = ' '.join(re.sub(r'[\x00-\x1f\x7f]', ' ', str(value or '')).split())
+    return value.encode('utf-16-le')[:2 * limit].decode('utf-16-le', 'ignore')
+
+
 def cents(value):
     value = str(value or '').strip().replace(' ', '')
     if not value or not re.fullmatch(r'\d+(?:[.,]\d{1,2})?', value):
         return None
     try:
         amount = Decimal(value.replace(',', '.'))
-        return int(amount * 100) if 0 < amount <= 10000000 else None
+        return int(amount * 100) if 0 < amount * 100 <= MAX_CENTS else None
     except InvalidOperation:
         return None
 
@@ -122,11 +133,11 @@ def parse_prices(body, source, *, today=None):
     for row, published in dated:
         if published != latest or (columns['kind'] and normalize(get(row, 'kind')) != 'vazeci cenovnik'):
             continue
-        name, regular = get(row, 'name')[:300], cents(get(row, 'regular'))
+        name, regular = clean_text(get(row, 'name'), 200), cents(get(row, 'regular'))
         if source.get('name_suffix'): name=name.removesuffix(source['name_suffix']).strip()
         if not name or regular is None:
             rejected += 1; continue
-        barcode, brand, fmt = get(row, 'barcode'), get(row, 'brand')[:120], get(row, 'format')[:120] or source['name']
+        barcode, brand, fmt = get(row, 'barcode'), get(row, 'brand')[:120], clean_text(get(row, 'format'), 100) or source['name']
         code = gtin(barcode)
         normalized = normalize(name)
         identity = barcode or normalized + ':' + normalize(brand)
