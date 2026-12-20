@@ -1,28 +1,26 @@
 // Private management credential remains in the process environment.
-import {readFileSync,readdirSync} from 'node:fs';
-import {relative,join} from 'node:path';
+import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {compareModuleSources} from './deployment-state.mjs';
+import {importClosure,readSources} from './module-closure.mjs';
 import {pacedManagement} from './management-pacing.mjs';
 for(const key of ['TGCLOUD_DEBUG','TG_CLOUD_API_URL','TGCLOUD_BETA'])delete process.env[key];
 const rawClient=await import('./node_modules/@tgcloud/cli/src/api/endpoints.js');
 const token=process.env.TGCLOUD_TOKEN;
 try{
  if(!/^app\d+:[A-Za-z0-9_-]+$/.test(token||''))throw Error('Missing dedicated Cloud credential');
- const input=JSON.parse(readFileSync(0,'utf8')),root=fileURLToPath(new URL('./tgcloud/',import.meta.url)),sources={};
+ const input=JSON.parse(readFileSync(0,'utf8')),root=fileURLToPath(new URL('./tgcloud/',import.meta.url)),sources=readSources(root);
  const client=['diagnose','deploy'].includes(input.command)?pacedManagement(rawClient):rawClient;
- const walk=dir=>{for(const entry of readdirSync(dir,{withFileTypes:true})){const path=join(dir,entry.name);if(entry.isDirectory())walk(path);else if(entry.name.endsWith('.js'))sources[relative(root,path).slice(0,-3)]=readFileSync(path,'utf8');}};walk(root);
  let result;
  if(input.command==='catalog-alert'){
   const job=readFileSync(new URL('./jobs/catalog-alert.js',import.meta.url),'utf8');
   const core=readFileSync(new URL('./jobs/catalog-alert-core.js',import.meta.url),'utf8');
-  result=(await client.runFunction(token,'handlers/message',{'handlers/message':job,'lib/catalog-alert-core':core},input.report,{ownerRun:true})).result;
+  result=(await client.runFunction(token,'handlers/message',importClosure('handlers/message',job,{...sources,'lib/catalog-alert-core':core}),input.report,{ownerRun:true})).result;
  }else if(input.command==='remind'){
   // Weekly reminder job: sent as an owner run, never deployed as a public endpoint.
   const job=readFileSync(new URL('./jobs/remind.js',import.meta.url),'utf8');
-  // Every module the weekly job imports must be sent with it (reminders, clean-up and their helpers).
-  const selected={'lib/links':sources['lib/links'],'lib/reminders':sources['lib/reminders'],'lib/retention':sources['lib/retention'],'lib/broadcast':sources['lib/broadcast'],'lib/config':sources['lib/config'],'lib/guards':sources['lib/guards'],'lib/columns':sources['lib/columns'],'endpoints/remind':job};
-  result=(await client.runFunction(token,'endpoints/remind',selected,{},{ownerRun:true})).result;
+  // Every module the weekly job imports, directly or through other modules, is sent with it.
+  result=(await client.runFunction(token,'endpoints/remind',importClosure('endpoints/remind',job,sources),{},{ownerRun:true})).result;
  }else if(input.command==='diagnose'){
   const routing=await client.getWebhook(token),remote=await client.getFiles(token);
   const text=String(routing.last_error_message||'');
